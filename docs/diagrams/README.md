@@ -60,6 +60,8 @@ python scripts/render-diagrams.py
 | `state-itinerary.puml` | 状态图：行程六态 | 3.5 图 12 | `png/state-itinerary.png` | ✅ 已渲染并嵌入 |
 | `state-poi.puml` | 状态图：POI 五态 | 3.5 图 13 | `png/state-poi.png` | ✅ 已渲染并嵌入 |
 | `ui-flow.puml` | 界面跳转关系图 | 第 5 章 图 14 | `png/ui-flow.png` | ✅ 已渲染并嵌入 |
+| `class-engine.puml` | 类图：排程引擎（代码符号级） | SDD 3.4 | `png/class-engine.png` | ✅ 已渲染并嵌入 |
+| `seq-plan-generate.puml` | 顺序图：生成编排运行时链 | SDD 3.3 | `png/seq-plan-generate.png` | ✅ 已渲染并嵌入 |
 | `state-activity.puml` | 状态图：活动锁定态（补充） | 未固定引用 | — | 备用 |
 | `state-adjust.puml` | 状态图：调整事务（补充） | 3.5、ADR-005 | — | 备用 |
 
@@ -67,5 +69,5 @@ python scripts/render-diagrams.py
 
 1. **改行为先改图，再改代码**——图是契约的一部分
 2. 顺序图里每个消息必须能对应到 `docs/api.md` 的一个接口或 `docs/architecture.md` 的一个方法
-3. 类图中的类名必须与 `backend/src/main/java/com/smarttrip/` 下的真实类名一致；改名时图与代码在**同一个 PR** 里改
+3. 类图中的类名必须与 `backend/app/` 下的真实类名一致；改名时图与代码在**同一个 PR** 里改
 4. 图中的参与者用中文全称，类用英文类名（与代码一致），不用拼音缩写
