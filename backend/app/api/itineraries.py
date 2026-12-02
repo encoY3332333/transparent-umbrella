@@ -24,18 +24,22 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import plan_service_dep
+from app.core.config import get_settings
 from app.core.deps import DbDep
 from app.core.errors import BusinessError, ErrorCode
+from app.engine.budget_iterator import BudgetIterator, CostInputs
 from app.engine.protocols import Conflict, PlanContext, Requirement
 from app.models.itinerary import Itinerary, ItineraryDay
 from app.schemas.common import ApiResponse
 from app.schemas.itinerary import (
     ActivityOut,
+    BudgetSummaryOut,
     ConflictOut,
     GenerateRequest,
     GenerateResponse,
     ItineraryOut,
     OutputDay,
+    ReductionStepOut,
     hhmm,
 )
 from app.services.plan_service import PlanService
@@ -146,6 +150,8 @@ def _to_out(itinerary: Itinerary, conflicts: list[Conflict]) -> ItineraryOut:
         for day in itinerary.day_plans
     ]
 
+    budget_view = _budget_view(itinerary, days)
+
     return ItineraryOut(
         id=itinerary.id,
         title=itinerary.title,
@@ -165,7 +171,54 @@ def _to_out(itinerary: Itinerary, conflicts: list[Conflict]) -> ItineraryOut:
             for c in conflicts
         ],
         days=days,
+        budget_summary=budget_view[0],
+        budget_suggestions=list(budget_view[1]),
+        reduction_steps=budget_view[2],
     )
+
+
+def _budget_view(
+    itinerary: Itinerary, days: list[OutputDay]
+) -> tuple[BudgetSummaryOut, tuple[str, ...], list[ReductionStepOut]]:
+    """用 #7 的预算/降本引擎算四类汇总、降本建议与迭代步骤（Issue #7）。
+
+    `ticket_total` 取真实门票之和；住宿/餐饮/交通由 `CostInputs` 按
+    `budget.py` 的常量估算（`estimated=True`）。迭代上限读配置
+    `strategy_max_iteration`（默认 30，与 STRATEGY_MAX_ITERATION 一致）。
+
+    返回三元组：汇总、建议文本、步骤记录。超支时 `over_budget/overspend`
+    由 `BudgetSummaryOut` 带给前端渲染橙色预警条。
+    """
+    ticket_total = _ticket_cost(days)
+    travel_minutes = sum(a.travel_minutes for d in days for a in d.activities)
+    max_iterations = get_settings().strategy_max_iteration
+    result = BudgetIterator(max_iterations=max_iterations).iterate(
+        CostInputs(
+            ticket_total=ticket_total,
+            days=itinerary.days,
+            party_size=itinerary.party_size,
+            travel_minutes=travel_minutes,
+        ),
+        budget=itinerary.budget,
+    )
+    summary = result.summary
+    out = BudgetSummaryOut(
+        breakdown=summary.breakdown,
+        percent=summary.breakdown_percent,
+        total=summary.total,
+        budget=summary.budget,
+        remaining=summary.remaining,
+        usage_rate=summary.usage_rate,
+        over_budget=summary.over_budget,
+        overspend=summary.overspend,
+        pending=list(summary.pending),
+        estimated=list(summary.estimated),
+    )
+    steps = [
+        ReductionStepOut(order=s.order, action=s.action, detail=s.detail, saved=s.saved)
+        for s in result.steps
+    ]
+    return out, result.suggestions, steps
 
 
 def _ticket_cost(days: list[OutputDay]) -> float:
