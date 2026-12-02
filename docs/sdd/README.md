@@ -9,8 +9,8 @@
 |---|---|---|---|---|
 | 1 引言 | [01-introduction.md](./01-introduction.md) | A | SRS 第 1 章、docs/architecture.md | ✅ 初稿 |
 | 2 总体设计 | [02-overall-design.md](./02-overall-design.md) | A | docs/architecture.md、ADR-007 | ✅ 初稿 |
-| 3 模块设计 | [03-module-design.md](./03-module-design.md) | C | backend/app/、docs/diagrams/ | ⬜ 骨架 |
-| 4 接口设计 | [04-interface-design.md](./04-interface-design.md) | C | docs/api.md、backend/app/api/ | ⬜ 骨架 |
+| 3 模块设计 | [03-module-design.md](./03-module-design.md) | C | backend/app/、docs/diagrams/ | ✅ 初稿（#55，状态代标以避免同文件冲突） |
+| 4 接口设计 | [04-interface-design.md](./04-interface-design.md) | C | docs/api.md、backend/app/api/ | ✅ 初稿（#55，状态代标以避免同文件冲突） |
 | 5 数据设计 | [05-data-design.md](./05-data-design.md) | B | backend/app/models/、migrations/0001-0004 | ✅ 完成（含 5 表列级字典 + ER 图 + 状态机差异 + 设计值表） |
 | 6 关键设计决策 | [06-design-decisions.md](./06-design-decisions.md) | A | docs/adr/ADR-001~007 | ✅ 初稿 |
 | 7 横切设计 | [07-cross-cutting.md](./07-cross-cutting.md) | B | backend/app/core/、adapters/ | ✅ 完成（含降级文案表 + 事务现状 + 日志样例 + 管理员鉴权风险） |
