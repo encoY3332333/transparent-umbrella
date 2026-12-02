@@ -25,6 +25,7 @@ OUT = os.path.join(DIA, "png")
 # puml 源码 → 成品图文件名（与 SRS 正文引用一致，勿随意改）
 MAP = {
     "usecase.puml": "use-case.png",
+    "er.puml": "er.png",
     "seq-uc01-login.puml": "seq-uc01.png",
     "seq-uc02-condition.puml": "seq-uc02.png",
     "seq-uc03-generate.puml": "seq-uc03.png",

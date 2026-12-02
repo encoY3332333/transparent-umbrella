@@ -47,6 +47,7 @@ python scripts/render-diagrams.py
 | 文件 | 类型 | 对应 SRS | 成品图 | 状态 |
 |---|---|---|---|---|
 | `usecase.puml` | 用例图 | 3.2 图 1 | `png/use-case.png` | ✅ 已渲染并嵌入 |
+| `er.puml` | 实体关系图（由模型/迁移生成） | SDD 5.2 | `png/er.png` | ✅ 已渲染并嵌入 |
 | `class-analysis.puml` | 分析类图（边界/控制/实体） | 3.4 图 11 | `png/class-analysis.png` | ✅ 已渲染并嵌入 |
 | `seq-uc01-login.puml` | 顺序图 | 3.3.1 UC-01 图 2 | `png/seq-uc01.png` | ✅ 已渲染并嵌入 |
 | `seq-uc02-condition.puml` | 顺序图 | 3.3.2 UC-02 图 3 | `png/seq-uc02.png` | ✅ 已渲染并嵌入 |

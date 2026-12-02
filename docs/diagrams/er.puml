@@ -1,0 +1,112 @@
+@startuml er
+' =====================================================================
+' 实体关系图（SDD 第 5 章）——由 ORM 模型 + Alembic 迁移生成，勿手画。
+' 数据来源（逐列核对）：
+'   backend/app/models/itinerary.py      迁移 0002
+'   backend/app/models/strategy.py       迁移 0003
+'   backend/app/models/tourist.py        迁移 0004（含 itinerary.tourist_id）
+' 红线：只画已建表；poi / feedback / travel_condition 等未建表不得出现。
+' =====================================================================
+
+hide circle
+skinparam linetype ortho
+skinparam entity {
+  BackgroundColor #F7FAFC
+  BorderColor #4A5568
+  ArrowColor #4A5568
+}
+
+entity "tourist\n（0004）" as tourist {
+  * id : INT <<PK>>
+  --
+  * phone : VARCHAR(20) <<UQ>>
+  * nickname : VARCHAR(40)
+  * preference_tags_json : TEXT
+  * party_type : VARCHAR(16)
+  * pace : VARCHAR(16)
+  * budget_level : VARCHAR(16)
+  preference_saved_at : DATETIME
+  last_login_at : DATETIME
+  * created_at : DATETIME
+  * updated_at : DATETIME
+}
+
+entity "itinerary\n（0002 + 0004）" as itinerary {
+  * id : INT <<PK>>
+  --
+  * batch_id : VARCHAR(36) <<IX>>
+  * title : VARCHAR(120)
+  * status : VARCHAR(16) <<IX>>
+  * city : VARCHAR(64)
+  * start_date : DATE
+  * days : INT
+  * party_size : INT
+  * budget : FLOAT
+  * total_cost : FLOAT
+  * total_minutes : INT
+  * reasons_json : TEXT
+  * degraded_json : TEXT
+  tourist_id : INT <<FK, IX, NULL>>
+  * created_at : DATETIME
+  * updated_at : DATETIME
+}
+
+entity "itinerary_day\n（0002）" as itinerary_day {
+  * id : INT <<PK>>
+  --
+  * itinerary_id : INT <<FK, IX>>
+  * day_index : INT <<UQ(itinerary_id,day_index)>>
+  * day_date : DATE
+}
+
+entity "itinerary_activity\n（0002）" as itinerary_activity {
+  * id : INT <<PK>>
+  --
+  * day_id : INT <<FK, IX>>
+  * poi_id : INT <<IX, 无外键>>
+  * poi_name : VARCHAR(120)
+  * category : VARCHAR(32)
+  * start_minute : INT
+  * end_minute : INT
+  * price : FLOAT
+  * travel_minutes : INT
+  crowd_index : INT <<NULL>>
+  * crowd_shifted : BOOL
+  * long_transfer : BOOL
+  * locked : BOOL
+}
+
+entity "strategy_parameter\n（0003, 独立表）" as strategy_parameter {
+  * id : INT <<PK>>
+  --
+  * version : INT <<UQ, IX>>
+  * w_pref : FLOAT
+  * w_weather : FLOAT
+  * w_crowd : FLOAT
+  * w_travel : FLOAT
+  * w_cost : FLOAT
+  * holiday_factors_json : TEXT
+  * thresholds_json : TEXT
+  * disabled_fallbacks_json : TEXT
+  * note : VARCHAR(200)
+  * created_by : VARCHAR(64)
+  * effective_from : DATETIME
+  * created_at : DATETIME
+}
+
+tourist ||--o{ itinerary : "tourist_id（NULL=匿名行程, BR-03）"
+itinerary ||--|{ itinerary_day : "1 : 1..15（days）"
+itinerary_day ||--|{ itinerary_activity : "1 : 1..*"
+
+note right of itinerary_activity
+  poi_id 无外键：POI 由 seed 数据维护，
+  允许行程引用已下架 POI（下架后仍可查看）
+end note
+
+note bottom of strategy_parameter
+  append-only 版本表：改参数=插新版本，
+  最新版本即当前生效，无 current 指针（BR-24）。
+  与本图其它表无外键关联。
+end note
+
+@enduml

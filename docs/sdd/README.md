@@ -11,10 +11,10 @@
 | 2 总体设计 | [02-overall-design.md](./02-overall-design.md) | A | docs/architecture.md、ADR-007 | ✅ 初稿 |
 | 3 模块设计 | [03-module-design.md](./03-module-design.md) | C | backend/app/、docs/diagrams/ | ⬜ 骨架 |
 | 4 接口设计 | [04-interface-design.md](./04-interface-design.md) | C | docs/api.md、backend/app/api/ | ⬜ 骨架 |
-| 5 数据设计 | [05-data-design.md](./05-data-design.md) | B | backend/app/models/、migrations/0001-0004 | ⬜ 骨架 |
+| 5 数据设计 | [05-data-design.md](./05-data-design.md) | B | backend/app/models/、migrations/0001-0004 | ✅ 完成（含 5 表列级字典 + ER 图 + 状态机差异 + 设计值表） |
 | 6 关键设计决策 | [06-design-decisions.md](./06-design-decisions.md) | A | docs/adr/ADR-001~007 | ✅ 初稿 |
-| 7 横切设计 | [07-cross-cutting.md](./07-cross-cutting.md) | B | backend/app/core/、adapters/ | ⬜ 骨架 |
-| 8 部署与运维 | [08-deployment.md](./08-deployment.md) | B | docker-compose.yml、.github/workflows/ | ⬜ 骨架 |
+| 7 横切设计 | [07-cross-cutting.md](./07-cross-cutting.md) | B | backend/app/core/、adapters/ | ✅ 完成（含降级文案表 + 事务现状 + 日志样例 + 管理员鉴权风险） |
+| 8 部署与运维 | [08-deployment.md](./08-deployment.md) | B | docker-compose.yml、.github/workflows/ | ✅ 完成（含启动命令 + 覆盖率 93% + Perf Baseline + 备份与检查清单） |
 | 附录 A 需求-设计追踪矩阵 | [appendix-a-traceability.md](./appendix-a-traceability.md) | A | SRS 用例表 + 本册各章 | ✅ 初稿 |
 
 ## 三条统一规则（写之前先看，避免返工）
@@ -34,3 +34,4 @@
 | 日期 | 版本 | 修订人 | 说明 |
 |---|---|---|---|
 | 2026-11-26 | v0.1 | A | 建立骨架：章节分工、统一规则、第 1/2/6 章初稿与附录 A 追踪矩阵；3/4/5/7/8 章留骨架待 B、C 填写 |
+| 2026-11-27 | v0.2 | B | 补齐第 5/7/8 章正文：5 张已建表列级数据字典、由模型/迁移生成的 ER 图（docs/diagrams/er.puml + png/er.png）、三态/六态差异、设计值表去留理由；横切降级文案/事务现状/日志样例/管理员鉴权风险；部署启动命令/覆盖率 93%/Perf Baseline/mysqldump 备份与演示检查清单 |
