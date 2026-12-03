@@ -1,7 +1,7 @@
 @startuml class-analysis
 ' 智能旅游规划系统 · 分析类图（边界类 / 控制类 / 实体类）
 ' 对应 SRS 3.4 节
-' 类名与 backend/src/main/java/com/smarttrip/ 下保持一致
+' 类名与 backend/app/ 下保持一致（2026-11 已迁至 Python 栈，见 ADR-007）
 
 skinparam classAttributeIconSize 0
 skinparam shadowing false
