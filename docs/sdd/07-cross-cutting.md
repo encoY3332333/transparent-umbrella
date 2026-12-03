@@ -140,7 +140,7 @@ Traceback (most recent call last):
 | `POST /api/admin/strategies` | ○ 无 | **任何人可发布新策略、改推荐权重**（高危；影响所有用户的行程排序） |
 | `POST /api/admin/strategies/normalize` | ○ 无 | 低危（纯计算） |
 
-> 风险提示：演示环境中这些接口暴露在 `0.0.0.0:8000`，`ADMIN_INIT_PASSWORD` 是占位口令。**上线前必须补 `Depends(require_admin)`**，否则 POST 发布接口可被匿名调用篡改推荐策略。这是已知技术债，不属于本次交付的实现范围，但必须在此如实标注，不能写成"已鉴权"。
+> 风险提示：演示环境中这些接口暴露在 `0.0.0.0:8000`，`ADMIN_INIT_PASSWORD` 是占位口令。**上线前必须补 `Depends(require_admin)`**，否则 POST 发布接口可被匿名调用篡改推荐策略。这是已知技术债，不属于本次交付的实现范围，但必须在此如实标注，不能写成"已鉴权"。同理，策略发布时写入的审计记录，其 `created_by` 取自 `ADMIN_INIT_USERNAME` 配置而非登录态——**因此审计日志的 `created_by` 不是真实操作人**，补上鉴权依赖后才具备追溯意义。
 
 ## 7.7 并发与性能手段
 
@@ -153,7 +153,20 @@ Traceback (most recent call last):
 | 服务端渲染直出 | 首屏 ≤ 3s，无 JS 打包等待 |
 | `ContextVar` 隔离 | 调用配额、traceId 按请求上下文隔离，`asyncio.create_task` 自动继承 |
 
-## 7.8 本章自检清单
+## 7.8 预算估算参数
+
+预算四类费用中只有门票是真实价格（`poi.price`），其余三类按以下常量估算（`app/engine/budget.py` 模块顶部，估算明细标 `estimated=True`，页面显示"预估"）。参数刻意集中在模块顶部，改口径只改一处：
+
+| 常量 | 默认值 | 含义 |
+|---|---|---|
+| `TRANSIT_COST_PER_HOUR` | 30.0 元/小时 | 交通费 = 相邻活动通勤分钟数 × 该单位成本 |
+| `HOTEL_COST_PER_NIGHT` | 300.0 元/晚/人 | 住宿费 = (`days` − 1) 晚 × 该均价 |
+| `MEAL_COST_PER_PERSON_DAY` | 120.0 元/人/天 | 餐饮费 = `days` × `party_size` × 该餐标 |
+| `ROUND_DIGITS` | 2 | 金额换算最小粒度（元/分钟·人），出口统一 round，保证四类明细之和 = `total` |
+
+约束（BR-11）：不允许"其他费用"兜底分类——无法归类的费用归到其产生的位置（通勤分钟归交通、门票归门票）；取不到价格的门票记 `amount=None` 标"待确认"，计入 `pending` 而非伪装成 0 元。
+
+## 7.9 本章自检清单
 
 - [x] 每条机制都指到具体文件/函数
 - [x] 降级文案与页面模板里真实存在的文本一致（统一提示块 + `degraded[]` 拼名）
