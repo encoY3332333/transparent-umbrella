@@ -122,8 +122,12 @@ python ../scripts/check-templates.py   # 检查 Jinja2 模板语法与静态资�
 
 | 角色 | 账号 | 密码 |
 |---|---|---|
-| 游客 | 手机号 + 短信验证码（开发环境固定 `123456`），登录功能在 Issue #2 落地 | — |
+| 游客 | 任意 11 位手机号 + 验证码；验证码见 `POST /api/auth/sms-code` 响应里的 `debugCode`（仅 dev/test/demo 档位返回，生产为 null） | — |
 | 运营管理员 | `admin` | 见 `.env` 中的 `ADMIN_INIT_PASSWORD` |
+
+> **演示（`docker compose up`）的两条硬约束**
+> 1. 必须单 worker：验证码与登录失败计数存在进程内，多 worker 会「A 发码、B 校验」→ 登录随机失败。`backend/Dockerfile` 已固定 `--workers 1`。
+> 2. 必须用 `APP_ENV=demo`：`prod` 会启用 Secure Cookie（明文 HTTP 不落地，局域网 IP 访问时登录态丢失）且隐藏 `debugCode`（现场拿不到验证码）。`docker-compose.yml` 已设为 `demo`，仅限受控网络访问。
 
 ## 项目结构
 

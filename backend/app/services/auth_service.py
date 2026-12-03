@@ -8,6 +8,12 @@
 **频控为什么按手机号而不是 IP**：验收口径是「同一手机号 60 秒内只能请求一次」，
 按 IP 会让同一间宿舍的同学互相顶掉；按手机号才对应真实用户的骚扰场景。
 
+**进程内状态的部署约束（重要）**：`_codes` / `_failures` 都是模块级字典，只存在于单个进程。
+因此服务**必须固定单 worker 运行**（`backend/Dockerfile` 的 `--workers 1` 即为此约束）。
+多 worker 时「worker A 发码、worker B 校验」会读到空表导致登录随机失败，失败计数也会被
+分流绕过锁定。要让登录态随之横向扩展，必须先把这个状态挪到共享存储（Redis 或一张
+`sms_code` 表），那是一条独立 Issue，不在本 Issue 范围内。
+
 **登录失败次数限制**复用 config 里的 `login_max_attempts` / `login_lock_minutes`：
 连续输错达到上限后锁定一段时间，防止有人对着一个手机号穷举 6 位数字。
 """
@@ -65,7 +71,8 @@ def _send_sms(phone: str, code: str) -> None:
     `AUTH_SERVICE_UNAVAILABLE` 而不是静默成功——「短信没发出去但用户以为发了」
     会让登录流程卡在无解状态。
     """
-    logger.info("sms code issued for %s (demo mode, code not printed)", phone[-4:].rjust(4, "*"))
+    # 只打掩码后 4 位：完整手机号不进日志（BR-17 的约束对象是"任何留存位置"，日志同样算）。
+    logger.info("sms code issued for ****%s (demo mode, code not printed)", phone[-4:])
 
 
 def request_code(

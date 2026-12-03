@@ -73,6 +73,13 @@ class TestAuthService:
         assert expires_in == auth_service.CODE_TTL_SECONDS
         assert debug is not None and len(debug) == auth_service.CODE_LENGTH
 
+    def test_demo_profile_exposes_debug_code(self, session):
+        """demo 档位要能演示：没有短信网关，验证码必须回给前端。"""
+        demo = Settings(app_env="demo")
+        assert demo.is_production is False
+        _, debug = auth_service.request_code(session, demo, PHONE)
+        assert debug is not None and len(debug) == auth_service.CODE_LENGTH
+
     def test_request_code_hidden_in_production(self, session):
         # 直接构造而不是 model_copy：`is_production` 是 computed_field，
         # model_copy 不会重算它，复制出来的对象仍带着 dev 的 True/False 值。

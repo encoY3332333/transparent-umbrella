@@ -35,7 +35,11 @@ class Settings(BaseSettings):
 
     # ---------------------------- 应用 ----------------------------
     app_name: str = "smart-trip"
-    app_env: Literal["dev", "test", "ci", "prod"] = "dev"
+    # demo：演示/答辩档位。与 prod 的关键差别有两条，都写在下面 computed_field 里：
+    # ① 不设 Secure Cookie（演示是明文 HTTP，用局域网 IP 访问时 Secure Cookie 不会落地）；
+    # ② 验证码接口返回 debugCode（现场没有短信网关，否则演示无法登录）。
+    # 因此 demo **只能**在受控网络内使用，不能对外暴露。
+    app_env: Literal["dev", "test", "ci", "prod", "demo"] = "dev"
     app_port: int = Field(default=8000, ge=1, le=65535)
     app_version: str = "0.1.0"
     secret_key: str = "change_me_in_local_env"
@@ -115,6 +119,7 @@ class Settings(BaseSettings):
     @computed_field  # type: ignore[prop-decorator]
     @property
     def is_production(self) -> bool:
+        """严格生产档位。demo 不算生产，因此不启用 Secure Cookie、会返回 debugCode。"""
         return self.app_env == "prod"
 
     @computed_field  # type: ignore[prop-decorator]

@@ -32,7 +32,10 @@ services:
   web:
     build: ./backend
     environment:
-      APP_ENV: prod
+      # demo：演示档位。用 prod 会导致 ① Secure Cookie 在明文 HTTP（局域网 IP 访问）下不落地、
+      # ② 验证码只在 debugCode 字段返回而 prod 会隐藏它，现场拿不到码无法登录。
+      # demo 档位只允许受控网络访问，不能对外暴露。
+      APP_ENV: demo
       APP_PORT: "8000"
       DATABASE_URL: mysql+pymysql://smarttrip:smarttrip@db:3306/smarttrip?charset=utf8mb4
       SECRET_KEY: demo-secret-change-me
