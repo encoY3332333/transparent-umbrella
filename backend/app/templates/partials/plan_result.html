@@ -41,6 +41,77 @@
   </ul>
   {% endif %}
 
+  {# Issue #7：超预算橙色预警条（不拦截渲染，明确标注超支金额） #}
+  {% if plan.budget_summary and plan.budget_summary.over_budget %}
+  <div class="card notice notice-warn" role="alert">
+    <strong>已超出预算 ¥{{ "%.0f" | format(plan.budget_summary.overspend) }}</strong>
+    <p class="muted">
+      已按「住宿 → 景点 → 天数」顺序降至最低成本，仍超出预算。
+      预计花费 ¥{{ "%.0f" | format(plan.budget_summary.total) }} /
+      预算 ¥{{ "%.0f" | format(plan.budget_summary.budget) }}。
+    </p>
+  </div>
+  {% endif %}
+
+  {# Issue #7：四类预算环形图 + 结余条 #}
+  {% if plan.budget_summary %}
+  {% set bs = plan.budget_summary %}
+  {% set p = bs.percent %}
+  {% set stop1 = p.ticket | default(0) %}
+  {% set stop2 = stop1 + p.meal | default(0) %}
+  {% set stop3 = stop2 + p.hotel | default(0) %}
+  <div class="budget-visual">
+    <div class="budget-donut" role="img"
+         aria-label="门票{{ p.ticket | default(0) }}%，餐饮{{ p.meal | default(0) }}%，住宿{{ p.hotel | default(0) }}%，交通{{ p.transit | default(0) }}%"
+         style="background: conic-gradient(
+           #2563eb 0 {{ stop1 }}%,
+           #16a34a {{ stop1 }}% {{ stop2 }}%,
+           #f59e0b {{ stop2 }}% {{ stop3 }}%,
+           #8b5cf6 {{ stop3 }}% 100%)">
+      <span class="budget-donut-label">
+        <span class="muted">占用</span>
+        <strong>{{ "%.0f" | format(bs.usage_rate * 100) }}%</strong>
+      </span>
+    </div>
+    <div class="budget-legend">
+      <span><i class="swatch" style="background:#2563eb"></i>门票 ¥{{ "%.0f" | format(bs.breakdown.ticket) }}（{{ p.ticket | default(0) }}%）</span>
+      <span><i class="swatch" style="background:#16a34a"></i>餐饮 ¥{{ "%.0f" | format(bs.breakdown.meal) }}（{{ p.meal | default(0) }}%）· 预估</span>
+      <span><i class="swatch" style="background:#f59e0b"></i>住宿 ¥{{ "%.0f" | format(bs.breakdown.hotel) }}（{{ p.hotel | default(0) }}%）· 预估</span>
+      <span><i class="swatch" style="background:#8b5cf6"></i>交通 ¥{{ "%.0f" | format(bs.breakdown.transit) }}（{{ p.transit | default(0) }}%）· 预估</span>
+      {% for label in bs.pending %}
+      <span class="muted">「{{ label }}」门票待确认</span>
+      {% endfor %}
+    </div>
+  </div>
+  <p class="muted">
+    结余 <strong class="{{ 'budget-negative' if bs.remaining < 0 else '' }}">
+      ¥{{ "%.0f" | format(bs.remaining) }}</strong>
+    （预算 ¥{{ "%.0f" | format(bs.budget) }} − 预计 ¥{{ "%.0f" | format(bs.total) }}）
+  </p>
+  <div class="budget-bar {{ 'over' if bs.over_budget else '' }}">
+    <span style="width: {{ [bs.usage_rate * 100, 100] | min }}%"></span>
+  </div>
+
+  {% if plan.budget_suggestions %}
+  <p class="muted"><strong>降本建议</strong></p>
+  <ul class="budget-suggestions">
+    {% for tip in plan.budget_suggestions %}
+    <li>{{ tip }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if plan.reduction_steps %}
+  <details>
+    <summary class="muted">已执行的降本步骤（{{ plan.reduction_steps | length }} 步）</summary>
+    <ul class="budget-reduction">
+      {% for step in plan.reduction_steps %}
+      <li>第 {{ step.order }} 步 · {{ step.detail }} · 省 ¥{{ "%.0f" | format(step.saved) }}</li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+  {% endif %}
+
   {% if plan.conflicts %}
   <ul class="conflicts">
     {% for conflict in plan.conflicts %}

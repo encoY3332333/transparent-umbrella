@@ -298,6 +298,58 @@ class TestFailures:
         assert calls.count("validate") == MAX_PLANS, "超出的草稿不该再浪费一次校验"
 
 
+# ----------------------------------------------------------------------
+# #7 集成：from_context 绑定 + 超预算 WARN
+# ----------------------------------------------------------------------
+class TestFeasibilityFromContext:
+    """走 `PlanService.generate` 全链路，验证预算校验真的生效。
+
+    `FeasibilityChecker` 缺省构造不带 budget，只有 `from_context(ctx)` 才把
+    `requirement.budget` 带进校验。编排层必须在 validate 前绑定 ctx，否则
+    超预算永远静默——这里用真实 checker（不用 FakeChecker）来锁住这一点。
+    """
+
+    def test_generate_reports_budget_exceeded(self, session: Session) -> None:
+        from app.engine.feasibility import BUDGET_CONFLICT_CODE, FeasibilityChecker
+
+        priced = PlanDraft(
+            title="贵价方案",
+            activities=(
+                ActivityDraft(
+                    poi=make_poi(1, name="兵马俑", price=999.0),
+                    day_index=0,
+                    start_minute=9 * 60,
+                    end_minute=11 * 60,
+                    travel_minutes=30,
+                    crowd_index=40,
+                ),
+            ),
+        )
+        service = PlanService(
+            selector=FakeSelector([]),  # type: ignore[arg-type]
+            packer=_OneDraftPacker(priced),  # type: ignore[arg-type]
+            feasibility=FeasibilityChecker(),
+        )
+
+        # 预算 100 远低于门票 999 → 必须产出 BUDGET_EXCEEDED（WARN，不拦截）
+        result = service.generate(session, requirement(days=1, budget=100.0))
+
+        codes = [c.code for c in result.plans[0].conflicts]
+        assert BUDGET_CONFLICT_CODE in codes
+        assert all(c.severity == "WARN" for c in result.plans[0].conflicts)
+        # WARN 不拦截：方案照常落库
+        assert len(result.plans) == 1
+        assert session.execute(select(Itinerary)).scalars().one() is not None
+
+    def test_checker_without_from_context_still_validates(self, session: Session) -> None:
+        """测试替身没有 `from_context` 时退回缺省校验，不能炸。"""
+        service = build([])  # FakeChecker 没有 from_context
+
+        result = service.generate(session, requirement())
+
+        assert len(result.plans) == 2
+
+
 class TestSelectorErrorTranslation:
     """`#5` 的 selector 抛的是 engine 自有异常，编排层必须翻译成业务错误码。
 

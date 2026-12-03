@@ -131,8 +131,12 @@ class PlanService:
             raise BusinessError(code=ErrorCode.PLAN_INFEASIBLE)
 
         accepted: list[tuple[PlanDraft, list[Conflict]]] = []
+        # 校验器缺省构造时不带预算/天气/通勤，只有 from_context 才能做完整校验；
+        # 用 getattr 探测以兼容测试替身（没有该类方法时退回缺省校验）。
+        bind = getattr(self._feasibility, "from_context", None)
+        checker = bind(ctx) if callable(bind) else self._feasibility
         for draft in drafts[:MAX_PLANS]:
-            conflicts = self._feasibility.validate(draft)
+            conflicts = checker.validate(draft)
             # 有 ERROR 级冲突的方案直接丢：让用户看到一套「明确不可行」的方案
             # 只会造成困扰，不如少给一套。
             if any(c.severity == "ERROR" for c in conflicts):

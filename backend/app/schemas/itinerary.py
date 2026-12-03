@@ -146,6 +146,34 @@ class ConflictOut(BaseModel):
     day_index: int | None = None
 
 
+class BudgetSummaryOut(BaseModel):
+    """四类预算汇总（Issue #7）。键名保持与 api.md 的 budgetBreakdown 一致。"""
+
+    model_config = _camel()
+
+    breakdown: dict[str, float]
+    percent: dict[str, float]
+    total: float
+    budget: float
+    remaining: float
+    usage_rate: float
+    over_budget: bool
+    overspend: float
+    pending: list[str] = Field(default_factory=list)
+    estimated: list[str] = Field(default_factory=list)
+
+
+class ReductionStepOut(BaseModel):
+    """一步降本记录（Issue #7），供页面「降本过程」折叠区展示。"""
+
+    model_config = _camel()
+
+    order: int
+    action: str
+    detail: str
+    saved: float
+
+
 class ItineraryOut(BaseModel):
     model_config = _camel()
 
@@ -160,10 +188,15 @@ class ItineraryOut(BaseModel):
     budget: float
     total_cost: float
     total_minutes: int
+    # 保留历史字段（test_itinerary_api 断言 {"ticket": ...}）；四类明细放 budget_summary。
     budget_breakdown: dict[str, float]
     reasons: list[dict[str, str]]
     conflicts: list[ConflictOut]
     days: list[OutputDay]
+    # Issue #7 新增，全部带默认值以兼容旧的构造点与既有测试。
+    budget_summary: BudgetSummaryOut | None = None
+    budget_suggestions: list[str] = Field(default_factory=list)
+    reduction_steps: list[ReductionStepOut] = Field(default_factory=list)
 
 
 class GenerateResponse(BaseModel):

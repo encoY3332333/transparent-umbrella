@@ -9,7 +9,21 @@ Issue #5 已落地候选筛选与拥挤度；Scorer / Packer / Feasibility / Bud
 
 from __future__ import annotations
 
+from app.engine.budget import (
+    CATEGORIES,
+    CATEGORY_LABELS,
+    BudgetCalculator,
+    BudgetLine,
+    BudgetSummary,
+)
+from app.engine.budget_iterator import (
+    BudgetIterator,
+    CostInputs,
+    IterationResult,
+    ReductionStep,
+)
 from app.engine.crowd import CrowdIndexCalculator, apply_crowd_index, calculate_crowd_index
+from app.engine.feasibility import FeasibilityChecker
 from app.engine.selector import (
     Candidate,
     CandidateSelector,
@@ -19,7 +33,9 @@ from app.engine.selector import (
     SelectionCriteria,
 )
 
+# 按「分类分组」排列，不做字母序（见 pyproject.toml 的 per-file-ignores RUF022）。
 __all__ = [
+    # #5 候选与拥挤度
     "Candidate",
     "CandidateSelector",
     "CrowdIndexCalculator",
@@ -29,4 +45,15 @@ __all__ = [
     "SelectionCriteria",
     "apply_crowd_index",
     "calculate_crowd_index",
+    # #7 可行性校验与预算降本
+    "CATEGORIES",
+    "CATEGORY_LABELS",
+    "BudgetCalculator",
+    "BudgetLine",
+    "BudgetSummary",
+    "BudgetIterator",
+    "CostInputs",
+    "IterationResult",
+    "ReductionStep",
+    "FeasibilityChecker",
 ]
