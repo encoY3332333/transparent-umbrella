@@ -44,7 +44,7 @@
 
 | 检查项 | 结果 |
 |---|---|
-| 接口数量：`docs/api.md` 章节 ↔ `backend/app/api/` 实际路由 | 已对齐（`auth.py`/`tourist.py`/`conditions.py`/`itineraries.py`/`admin_strategy.py`/`health.py`） |
+| 接口数量：`docs/api.md` 章节 ↔ `backend/app/api/` 实际路由 | **JSON 业务接口已对齐**（`auth.py`/`tourist.py`/`conditions.py`/`itineraries.py`/`admin_strategy.py`/`health.py`）；HTMX 内部片段接口（如 `generate.fragment`，`include_in_schema=False`）与 6 条 HTML 页面路由**不在 api.md 的章节体系内**，见第 4 章 4.2 |
 | 表数量：本册第 5 章 ↔ `migrations/0002-0004` | 5 张已实现表；SRS 中 `preference`/`travel_condition`/`poi`/`crowd_index`/`feedback` 为**设计值，尚未建表**，第 5 章必须显式标注 |
 | 状态机：SRS 状态图 ↔ `models/itinerary.py` 常量 | 代码仅定义 `PROPOSED/ADJUSTED/CONFIRMED` 三态，SRS 六态需在第 5 章对齐并说明差异 |
 | ADR 编号：本册第 6 章 ↔ `docs/adr/` | 7 条一一对应 |

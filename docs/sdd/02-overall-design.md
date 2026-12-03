@@ -31,7 +31,9 @@
 浏览器 (HTML/HTMX)
    │  HTTP
    ▼
-FastAPI 单进程（uvicorn, port 8000）
+FastAPI 单进程（uvicorn --workers 1，port 8000）
+                     ↑ 单 worker 是硬约束：验证码与登录失败计数在进程内，
+                       多 worker 会「A 发码、B 校验」导致登录随机失败（见 7.2）
    ├─ api/         路由、校验、依赖注入
    ├─ services/    编排 + 事务
    ├─ engine/      纯函数排程
