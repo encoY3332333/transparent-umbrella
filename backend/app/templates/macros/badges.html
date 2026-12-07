@@ -1,0 +1,9 @@
+{# 拥挤/降水标签集中在这里：阈值只改一处，模板里不再散落 if。 #}
+{% macro activity_badges(activity) -%}
+  {% if activity.crowd_index is not none and activity.crowd_index >= 80 %}
+    <span class="chip chip-danger" data-crowd="high">拥挤</span>
+  {% endif %}
+  {% if activity.rain_probability is defined and activity.rain_probability is not none and activity.rain_probability >= 60 %}
+    <span class="chip chip-warn" data-rain="high">雨</span>
+  {% endif %}
+{%- endmacro %}

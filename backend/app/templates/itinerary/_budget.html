@@ -1,0 +1,34 @@
+{% set summary = itinerary.budget_summary %}
+<section class="side-card budget-card" aria-label="预算明细">
+  <h2>预算</h2>
+  <div class="budget-donut" style="background: {{ budget_gradient }};">
+    <div class="budget-donut-hole">
+      <strong>¥{{ "%.0f"|format(summary.total if summary else itinerary.total_cost) }}</strong>
+      <span>预计花费</span>
+    </div>
+  </div>
+  <p class="budget-line">
+    <span>总预算 ¥{{ "%.0f"|format(itinerary.budget) }}</span>
+    {% if summary %}
+    <span class="{{ 'over' if summary.over_budget else 'ok' }}">
+      {{ '超支 ¥%.0f'|format(summary.overspend) if summary.over_budget else '结余 ¥%.0f'|format(summary.remaining) }}
+    </span>
+    {% endif %}
+  </p>
+  <ul class="budget-legend">
+    {% for row in budget_rows %}
+    <li data-budget-key="{{ row.key }}">
+      <span class="budget-swatch" style="background: {{ row.color }};"></span>
+      <span class="budget-name">{{ row.label }}</span>
+      <span class="budget-amount">¥{{ "%.0f"|format(row.amount) }}</span>
+      <span class="budget-percent">{{ "%.0f"|format(row.percent) }}%</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if summary and summary.over_budget %}
+  <p class="budget-alert">已按降本顺序压到最低仍超支，建议缩短天数或替换付费景点。</p>
+  {% endif %}
+  {% if summary and summary.estimated %}
+  <p class="muted budget-note">餐饮、住宿、交通为估算值；门票为活动价格合计。</p>
+  {% endif %}
+</section>

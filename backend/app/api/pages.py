@@ -7,6 +7,7 @@ HTMX 的局部刷新也走 `/api/**` 或本模块的片段路由，前端不再�
 from __future__ import annotations
 
 from datetime import date, timedelta
+from itertools import pairwise
 from typing import Any
 
 from fastapi import APIRouter, Request
@@ -14,10 +15,13 @@ from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 
+from app.api.itineraries import _load, _to_out
 from app.core.deps import DbDep
-from app.core.errors import BusinessError
+from app.core.errors import BusinessError, ErrorCode
 from app.schemas.condition import ConditionValidationOut, TravelConditionIn
+from app.schemas.itinerary import ItineraryOut, hhmm
 from app.services.condition_service import validate_condition
+from app.services.poi_repository import PoiRepository
 from app.services.strategy_service import StrategyService
 
 router = APIRouter(tags=["pages"], include_in_schema=False)
@@ -81,6 +85,129 @@ def _parse_poi_ids(raw: str, field: str) -> list[int]:
         return [int(part.strip()) for part in raw.split(",") if part.strip()]
     except ValueError as exc:
         raise ValueError(f"{field} 必须是逗号分隔的数字") from exc
+
+
+BUDGET_LABELS: dict[str, tuple[str, str]] = {
+    "ticket": ("门票", "#2563eb"),
+    "meal": ("餐饮", "#f59e0b"),
+    "hotel": ("住宿", "#8b5cf6"),
+    "transit": ("交通", "#10b981"),
+}
+
+
+def _budget_context(out: ItineraryOut) -> tuple[list[dict[str, Any]], str]:
+    """把 #7 的四类预算整理成模板能直接画 CSS 环的数据。
+
+    `budget_summary` 是 #7 的权威口径；旧的 `budget_breakdown` 只有 ticket，
+    这里不用它。百分比来自 service，避免前端再算一遍四舍五入后总和不是 100%。
+    """
+    summary = out.budget_summary
+    if summary is None:
+        rows = [
+            {
+                "key": key,
+                "label": label,
+                "color": color,
+                "amount": 0.0,
+                "percent": 0.0,
+            }
+            for key, (label, color) in BUDGET_LABELS.items()
+        ]
+        return rows, "conic-gradient(#e2e8f0 0 100%)"
+
+    rows: list[dict[str, Any]] = []
+    cursor = 0.0
+    segments: list[str] = []
+    for key, (label, color) in BUDGET_LABELS.items():
+        amount = float(summary.breakdown.get(key, 0.0))
+        percent = float(summary.percent.get(key, 0.0))
+        rows.append(
+            {
+                "key": key,
+                "label": label,
+                "color": color,
+                "amount": amount,
+                "percent": percent,
+            }
+        )
+        start = cursor
+        cursor = min(100.0, cursor + percent)
+        segments.append(f"{color} {start:.2f}% {cursor:.2f}%")
+    if cursor < 100.0:
+        segments.append(f"#e2e8f0 {cursor:.2f}% 100%")
+    return rows, "conic-gradient(" + ", ".join(segments) + ")"
+
+
+def _map_context(
+    session: Any, out: ItineraryOut
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], bool]:
+    """POI 经纬度 → SVG 百分比坐标；没有坐标时返回空列表，让模板走降级。"""
+    pois = {poi.id: poi for poi in PoiRepository().read_pois(session, out.city)}
+    raw: list[dict[str, Any]] = []
+    for day in out.days:
+        for act in day.activities:
+            poi = pois.get(act.poi_id)
+            if poi is None or (not poi.lat and not poi.lng):
+                continue
+            raw.append(
+                {
+                    "day_no": day.day_no,
+                    "date": day.date.isoformat(),
+                    "name": act.poi_name,
+                    "lat": float(poi.lat),
+                    "lng": float(poi.lng),
+                    "crowd_index": act.crowd_index,
+                    "cost": act.cost,
+                }
+            )
+    if not raw:
+        return [], [], False
+
+    lats = [p["lat"] for p in raw]
+    lngs = [p["lng"] for p in raw]
+    min_lat, max_lat = min(lats), max(lats)
+    min_lng, max_lng = min(lngs), max(lngs)
+    lat_span = max_lat - min_lat or 1.0
+    lng_span = max_lng - min_lng or 1.0
+    points: list[dict[str, Any]] = []
+    for item in raw:
+        # y 轴反向：纬度越大越靠北，SVG 的 y 越小才越靠上。
+        x = 8.0 + (item["lng"] - min_lng) / lng_span * 84.0
+        y = 8.0 + (max_lat - item["lat"]) / lat_span * 84.0
+        points.append(
+            {
+                **item,
+                "x": round(x, 2),
+                "y": round(y, 2),
+                "crowd_high": (item["crowd_index"] or 0) >= 80,
+            }
+        )
+    segments = [
+        {"x1": a["x"], "y1": a["y"], "x2": b["x"], "y2": b["y"]} for a, b in pairwise(points)
+    ]
+    return points, segments, True
+
+
+def _detail_context(session: Any, itinerary_id: int) -> dict[str, Any]:
+    rows = _load(session, [itinerary_id])
+    if not rows:
+        raise BusinessError(ErrorCode.NOT_FOUND, message="行程不存在或已被删除")
+    out = _to_out(rows[0], [])
+    budget_rows, budget_gradient = _budget_context(out)
+    map_points, map_segments, map_available = _map_context(session, out)
+    return {
+        "itinerary": out,
+        "budget_rows": budget_rows,
+        "budget_gradient": budget_gradient,
+        "map_points": map_points,
+        "map_segments": map_segments,
+        "map_available": map_available,
+        "status_labels": {
+            "PROPOSED": "待确认",
+            "ADJUSTED": "已调整",
+            "CONFIRMED": "已确认",
+        },
+    }
 
 
 @router.get("/conditions/new", response_class=HTMLResponse)
@@ -161,6 +288,93 @@ def new_itinerary(request: Request) -> HTMLResponse:
         request,
         "itineraries/new.html",
         _context(request),
+    )
+
+
+@router.get("/itineraries/{itinerary_id}", response_class=HTMLResponse)
+def itinerary_detail(request: Request, itinerary_id: int, session: DbDep) -> HTMLResponse:
+    """行程结果页（UC-04 / Issue #8）。
+
+    双视图（时间轴 / 地图）都由服务端一次性下发，Alpine 只切 `display`，
+    因此切换视图不会重新请求，也不会丢滚动位置。
+    """
+    templates: Jinja2Templates = request.app.state.templates
+    try:
+        context = _detail_context(session, itinerary_id)
+    except BusinessError as exc:
+        return templates.TemplateResponse(
+            request,
+            "itinerary/not_found.html",
+            _context(request, message=exc.message),
+            status_code=exc.resolved_status,
+        )
+    return templates.TemplateResponse(
+        request,
+        "itinerary/detail.html",
+        _context(request, **context),
+    )
+
+
+@router.get("/itineraries/{itinerary_id}/activities/{activity_id}", response_class=HTMLResponse)
+def activity_drawer(
+    request: Request, itinerary_id: int, activity_id: int, session: DbDep
+) -> HTMLResponse:
+    """活动详情抽屉片段（Issue #8）。
+
+    只返回被点开的那一个活动，首屏不下发全部详情——否则一份 4 天行程的
+    HTML 会被地址、来源链接等低频字段撑大，首屏渲染反而变慢。
+    """
+    templates: Jinja2Templates = request.app.state.templates
+    rows = _load(session, [itinerary_id])
+    if not rows:
+        return templates.TemplateResponse(
+            request,
+            "itinerary/not_found.html",
+            _context(request, message="行程不存在或已被删除"),
+            status_code=404,
+        )
+    itinerary = rows[0]
+    found = None
+    day = None
+    for candidate_day in itinerary.day_plans:
+        for activity in candidate_day.activities:
+            if activity.id == activity_id:
+                found = activity
+                day = candidate_day
+                break
+        if found is not None:
+            break
+    if found is None:
+        return templates.TemplateResponse(
+            request,
+            "itinerary/not_found.html",
+            _context(request, message="活动不存在或已被删除"),
+            status_code=404,
+        )
+    pois = {poi.id: poi for poi in PoiRepository().read_pois(session, itinerary.city)}
+    poi = pois.get(found.poi_id)
+    return templates.TemplateResponse(
+        request,
+        "itinerary/_activity_drawer.html",
+        _context(
+            request,
+            activity={
+                "id": found.id,
+                "name": found.poi_name,
+                "category": found.category,
+                "start_time": hhmm(found.start_minute),
+                "end_time": hhmm(found.end_minute),
+                "cost": found.price,
+                "travel_minutes": found.travel_minutes,
+                "crowd_index": found.crowd_index,
+                "locked": found.locked,
+                "day_no": day.day_index + 1,
+                "date": day.day_date.isoformat(),
+                "address": getattr(poi, "address", None) if poi is not None else None,
+                "lat": getattr(poi, "lat", None) if poi is not None else None,
+                "lng": getattr(poi, "lng", None) if poi is not None else None,
+            },
+        ),
     )
 
 
