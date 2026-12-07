@@ -158,6 +158,8 @@ def _map_context(
                     "lng": float(poi.lng),
                     "crowd_index": act.crowd_index,
                     "cost": act.cost,
+                    "travel_minutes": act.travel_minutes,
+                    "start_time": act.start_time,
                 }
             )
     if not raw:
@@ -183,7 +185,14 @@ def _map_context(
             }
         )
     segments = [
-        {"x1": a["x"], "y1": a["y"], "x2": b["x"], "y2": b["y"]} for a, b in pairwise(points)
+        {
+            "x1": a["x"],
+            "y1": a["y"],
+            "x2": b["x"],
+            "y2": b["y"],
+            "minutes": b["travel_minutes"],
+        }
+        for a, b in pairwise(points)
     ]
     return points, segments, True
 

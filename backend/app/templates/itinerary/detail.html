@@ -3,6 +3,12 @@
 
 {% block title %}{{ itinerary.title }}{% endblock %}
 
+{% block head %}
+{% if map_available %}
+<link rel="stylesheet" href="{{ url_for('static', path='vendor/leaflet/leaflet.css') }}">
+{% endif %}
+{% endblock %}
+
 {% block content %}
 <section class="detail-page" data-itinerary-id="{{ itinerary.id }}">
   <div class="detail-kicker">行程结果 · {{ itinerary.city }} · {{ itinerary.day_count }} 天 · {{ itinerary.party_size }} 人</div>
@@ -67,4 +73,8 @@
 
   <div id="activity-drawer" class="activity-drawer" aria-live="polite"></div>
 </section>
+{% if map_available %}
+<script src="{{ url_for('static', path='vendor/leaflet/leaflet.js') }}"></script>
+<script src="{{ url_for('static', path='js/itinerary-map.js') }}"></script>
+{% endif %}
 {% endblock %}

@@ -162,8 +162,9 @@ def test_detail_renders_map_when_coordinates_exist(
     )
     body = page_client.get(f"/itineraries/{itinerary.id}").text
 
-    assert "<svg" in body
-    assert "map-route" in body
+    assert 'id="itinerary-map"' in body
+    assert 'id="itinerary-map-data"' in body
+    assert "leaflet.css" in body
     assert "陕西历史博物馆" in body
     assert "大雁塔" in body
 

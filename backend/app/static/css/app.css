@@ -846,3 +846,25 @@ code {
   .detail-head { flex-direction: column; }
   .detail-head h1 { font-size: 22px; }
 }
+
+/* Leaflet 地图：本地资源，底图瓦片不加载时仍有网格背景 */
+.leaflet-map {
+  min-height: 420px;
+  border-radius: 8px;
+  background-color: #f1f5f9;
+  background-image: linear-gradient(#e2e8f0 1px, transparent 1px), linear-gradient(90deg, #e2e8f0 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+.commute-label {
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  color: #475569;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .12);
+}
+@media (max-width: 820px) {
+  .leaflet-map { min-height: 300px; }
+}
