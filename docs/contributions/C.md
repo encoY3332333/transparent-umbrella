@@ -1,8 +1,8 @@
 # 个人工程贡献说明书 — C（2024C）
 
-> GitHub：[@star-X09](https://github.com/star-X09)　｜　小组：第 1 组　｜　角色：组员 1 / 需求分析与前端、候选 POI
+> GitHub：[@star-X09](https://github.com/star-X09)　｜　小组：第 1 组　｜　角色：组员 1 / 需求分析与前端、测试、SDD 第 3/4 章
 >
-> 数据截至：2026-11-16。所有条目均可在 GitHub 仓库中逐条核查；未完成项如实标注。
+> 数据截至：**2026-12-09**。所有条目均可在 GitHub 仓库中逐条核查；未完成项如实标注。
 
 ---
 
@@ -12,13 +12,15 @@
 
 | Issue | 标题 | 状态 | PR | 实际产出 |
 |---|---|---|---|---|
-| #3 | 出行条件录入与校验 | **Closed** | [#48](https://github.com/encoY3332333/transparent-umbrella/pull/48) | 4 个 commit、12 个测试，已合并进 main（原 #29 rebase 后由 #48 合入） |
-| #5 | 候选 POI 筛选与拥挤度计算 | **Closed** | [#31](https://github.com/encoY3332333/transparent-umbrella/pull/31) | 8 个 commit、23 个测试，CI 4 项全绿，**已合并** |
-| #9 | 行程局部调整 | Open | [#30](https://github.com/encoY3332333/transparent-umbrella/pull/30) | 8 个 commit、4 个测试；页面与本地交互完成，标记 `Part of #9` |
-| #10 | 行程收藏与分享 | Open | 待提 | 未开始，依赖 #8 |
+| #3 | 出行条件录入与校验 | **Closed** | [#48](https://github.com/encoY3332333/transparent-umbrella/pull/48) | 条件校验 schema / service / API / 页面，12 个测试；代码经 #48 合入 main |
+| #5 | 候选 POI 筛选与拥挤度计算 | **Closed** | [#31](https://github.com/encoY3332333/transparent-umbrella/pull/31) | 候选筛选、拥挤度、批量人流适配，23 个测试；已合并 |
+| #9 | 行程局部调整 | **Closed** | [#30](https://github.com/encoY3332333/transparent-umbrella/pull/30) | 调整页、上移/下移/删除/锁定、撤销/重做、预算联动，4 个测试；已合并 |
+| #8 | 行程结果页（时间轴 + 地图 + 预算） | Open | [#61](https://github.com/encoY3332333/transparent-umbrella/pull/61) | 结果页、详情 API、活动抽屉、本地 Leaflet 地图、四类预算，7 个测试；代码完成，等 A review / 合并 |
+| #10 | 行程收藏与分享 | Open | [#62](https://github.com/encoY3332333/transparent-umbrella/pull/62) | 保存、我的行程、HMAC 分享链接、只读分享、ICS 导出，14 个测试；代码完成，等 #8 合并后 retarget main |
+| #51 | SDD 第 3/4 章 | Open | [#55](https://github.com/encoY3332333/transparent-umbrella/pull/55) | 模块设计、接口设计、引擎类图与生成时序图；已 rebase 干净，等 A 合并 |
 
-**完成度自评**：2/4 个 Issue 关闭（#5 随 #31、#3 随 #48 合并关闭）。  
-其中 #9 只完成页面与本地交互，真实保存接口待 #8；#10 未开始。
+**完成度自评**：**3/4 个必修 Issue 已关闭**（#3、#5、#9）；#8、#10 代码完成但 PR 尚未合并，不能算 Closed。  
+SDD 第 3/4 章内容完成，PR #55 在等合并。
 
 ### 1.2 我实际做了什么
 
@@ -31,27 +33,42 @@
 
 #### 代码与测试
 
-- **#3 出行条件录入与校验**（PR #29）：新增条件校验 schema、service 与 `POST /api/conditions/validate`，实现 `/conditions/new` 页面和表单错误回显；覆盖日期倒置、超过 15 天、预算过低、标签超过 6 个、必去/必避冲突、城市无法解析、非数字预算、城市名中间空格等边界。4 个 commit、12 个测试，CI 4 项全绿。
-- **#5 候选 POI 与拥挤度**（PR #31）：新增 `CandidateSelector`、`CrowdIndexCalculator`、`TrafficServerAdapter`；实现同城/PUBLISHED/必去必避/标签筛选、候选不足放宽、20–300 规模控制、拥挤度公式、批量人流查询（每批 50 个，200 个 POI 不超过 4 次请求）、24h 缓存与降级；种子 POI 从 6 条扩到 20 条；评审后补了裸数组响应保护、必去上限保护、`crowd_known` 标记与日志。8 个 commit、23 个测试，CI 4 项全绿，已合并。
-- **#9 行程局部调整**（PR #30）：新增 `/itineraries/{id}/adjust` 页面与按天时间轴，支持上移/下移/删除/锁定、撤销/重做、预算联动，使用 mock 行程，4 个测试；评审后补了“锁定活动不可删除”和快照无副作用。真实 `PUT /api/itineraries/{id}/adjust`、版本管理与并发检测待 #8 的行程接口完成后接入。
+- **#3 出行条件录入与校验**（PR #29 → #48）：新增条件校验 schema、service 与 `POST /api/conditions/validate`，实现 `/conditions/new` 页面和表单错误回显；覆盖日期倒置、超过 15 天、预算过低、标签超过 6 个、必去/必避冲突、城市无法解析、非数字预算、城市名中间空格等边界。
+- **#5 候选 POI 与拥挤度**（PR #31）：新增 `CandidateSelector`、`CrowdIndexCalculator`、`TrafficServerAdapter`；实现同城/PUBLISHED/必去必避/标签筛选、候选不足放宽、20–300 规模控制、拥挤度公式、批量人流查询、24h 缓存与降级。
+- **#9 行程局部调整**（PR #30）：新增 `/itineraries/{id}/adjust` 页面与按天时间轴，支持上移/下移/删除/锁定、撤销/重做、预算联动。
+- **#8 行程结果页**（PR #61）：
+  - 新增 `GET /api/itineraries/{id}` 详情接口与 `GET /itineraries/{id}` 页面；
+  - 时间轴按天渲染活动，显示时间、费用、通勤、锁定/拥挤标签；
+  - 地图使用**本地 Leaflet 1.9.4**，POI 标记 + 路线 + 通勤分钟标签；无坐标时降级为按天列表；
+  - 预算使用 #7 的四类汇总，CSS `conic-gradient` 环形图；
+  - 新增活动详情 HTMX 抽屉与 404 页面。
+- **#10 收藏与分享**（PR #62）：
+  - `POST /api/itineraries/{id}/save` 保存并命名，单账号上限 50 份；
+  - `GET /api/itineraries` 我的行程列表；
+  - `POST /api/itineraries/{id}/share` 生成 HMAC-SHA256 签名链接，7 天有效；
+  - `GET /api/share/{token}` 使用独立 `ShareItineraryOut`，不返回手机号、姓名等游客字段；
+  - `GET /api/itineraries/{id}/ics` 导出日历，按活动生成 VEVENT；
+  - 新增 `/itineraries` 我的行程页、`/share/{token}` 只读分享页。
+- **SDD 第 3/4 章**（PR #55）：按代码核对并补齐模块职责、对外接口、协作关系、异常路径、21 条路由与鉴权矩阵；新增引擎类图、生成编排时序图。
 
 ### 1.3 数据自查（GitHub 可核对）
 
 | 指标 | 我的数字 | 课程下限 | 说明 |
 |---|---:|---:|---|
-| 有效 Commit | **20**（feature 分支，其中 8 个已进 main） | 8 | #29 4 + #30 8 + #31 8；#31 已合并 |
-| 合并的 PR | **2**（#31、#30） | 4 | #3 代码经 #48 合入（rebase 自原 #29） |
-| Closed Issue | **2**（#5、#3） | 4 | #9 页面完成但依赖 #8 真实接口；#10 未开始 |
+| 有效 Commit | **约 26**（含本轮 6 个） | 8 | #29/#30/#31 的 20 个 + #55/#61/#62 的 6 个；部分 commit 在未合并分支 |
+| 合并的 PR | **2**（#31、#30） | 4 | #3 经 #48 合入，但作者不是本人；仍差 2 个 merged PR |
+| Closed Issue | **3**（#3、#5、#9） | 4 | #8/#10 代码完成但 PR 未合并，不能算 Closed |
 | 对他人 PR 的有效评审 | **6** | 6 | #32 2 条、#33 2 条、#39 2 条，分布于 3 个 PR |
-| 有效测试用例 | **39** | 5 | #29 12 + #30 4 + #31 23 |
+| 有效测试用例 | **60** | 5 | 原 39 个 + #8 的 7 个 + #10 的 14 个 |
 
 ### 1.4 差距与原因（不藏）
 
-1. **已合并 PR 2 个**（#31、#30）。距离 4 个还有 2 个缺口，下一阶段补。
-2. **#9 只完成页面层**。真实保存接口、重新校验、版本管理、并发检测依赖 #8，当前不能关闭 #9。
-3. **#10 未开始**。收藏、分享 token、`.ics` 导出和“我的行程”列表尚未实现，依赖 #8。
-4. **main 上暂时没有我的提交**。所有代码在 feature 分支，合并后才会进入 main；报告和贡献说明书均按 feature 分支实际 commit 统计。
-5. **分支保护此前未开启**，导致早期 PR 缺少第三方评审；目前已在补评审记录，但历史记录不能追溯补造。
+1. **已合并 PR 仍为 2 个**（#31、#30），距离 4 个还差 2 个；#55/#61/#62 均未合并。
+2. **#8 代码完成但 PR #61 仍 blocked**：CI 全绿，B 曾 Approve，但最新 Leaflet commit 后 approval 失效；需要 A/B 重新 Approve 并由 A 合并。
+3. **#10 代码完成但 PR #62 的 base 还是 `feature/8-itinerary-view`**：必须等 #8 合并后 retarget 到 `main`，否则会把 #8 的 commit 带进 #10 的 diff。
+4. **Closed Issue 3 个**，距离 4 个差 1 个；#8/#10 合并后即可补上。
+5. **B6 文档提交仍偏少**：目前有 SDD #55 与本次贡献说明书更新，后续还需会议纪要或报告文档 PR。
+6. **#10 的二维码未接入**：分享面板已提供复制链接、导出日历；没有引入新的二维码库，未冒充分已完成。
 
 ---
 
@@ -73,13 +90,16 @@
 
 ## 三、代码贡献
 
-### 3.1 合并 PR 与提交
+### 3.1 PR 与提交
 
-| PR | 分支 | 内容 | Commit | 测试 |
-|---|---|---|---:|---:|
-| #29 | `feature/3-travel-condition-v2` | 条件校验 schema/service/API/页面 | 4 | 12 |
-| #30 | `feature/9-adjust-itinerary` | 行程调整页 + 本地交互 | 8 | 4 |
-| #31 | `feature/5-poi-crowd-index` | 候选 POI + 拥挤度 + 批量人流适配 | 8 | 23 |
+| PR | 分支 | 内容 | 状态 |
+|---|---|---|---|
+| #29 → #48 | `feature/3-travel-condition-v2` | 条件校验 schema/service/API/页面 | 已合并（#3 Closed） |
+| #30 | `feature/9-adjust-itinerary` | 行程调整页 + 本地交互 | 已合并（#9 Closed） |
+| #31 | `feature/5-poi-crowd-index` | 候选 POI + 拥挤度 + 批量人流适配 | 已合并（#5 Closed） |
+| #55 | `sdd-ch3-ch4-51` | SDD 第 3/4 章 + 2 张图 | Open，clean，等 A 合并 |
+| #61 | `feature/8-itinerary-view` | 行程结果页 + 详情 API + Leaflet 地图 + 预算 | Open，blocked，等 A/B re-approve |
+| #62 | `feature/10-save-share-v2` | 保存、分享、ICS、我的行程 | Open，clean，等 #8 合并后 retarget |
 
 ### 3.2 主要模块
 
@@ -91,15 +111,25 @@
 - `backend/app/engine/crowd.py`
 - `backend/app/adapters/traffic.py`
 - `backend/app/templates/itinerary/adjust.html`
-- `backend/app/templates/itinerary/_day_column.html`
-- `backend/app/seed/pois.json`（6 → 20 条西安 POI）
+- `backend/app/api/itineraries.py`（详情 API）
+- `backend/app/api/pages.py`（结果页、分享页、我的行程）
+- `backend/app/api/share.py`
+- `backend/app/services/share_service.py`
+- `backend/app/services/export_service.py`
+- `backend/app/templates/itinerary/detail.html`
+- `backend/app/templates/itinerary/list.html`
+- `backend/app/static/vendor/leaflet/`
+- `docs/sdd/03-module-design.md`
+- `docs/sdd/04-interface-design.md`
 
 ### 3.3 验证结果
 
 - #29 分支：66 passed，Ruff 通过
 - #30 分支：58 passed，覆盖率 92.15%，Ruff 通过
 - #31 分支：77 passed，覆盖率 91.68%，Ruff / Mypy 通过
-- 三个 PR 的 CI 均为 4 项全绿
+- #8 分支：`pytest` 全绿，新增 7 个页面/API 测试；PR CI 5 项全绿
+- #10 分支：`pytest` **327 passed**，Ruff / format 通过；新增 14 个测试
+- #55：文档改动，9 个文件，+470 / -94，已无冲突
 
 ---
 
@@ -123,9 +153,9 @@
 
 ## 五、测试与缺陷
 
-- 新增测试 **39 个**：条件校验 12 个、行程调整页 4 个、候选 POI/拥挤度/人流适配 23 个。
-- 覆盖正常、边界和异常场景：日期边界、预算/人数/标签上限、必去必避冲突、城市无法解析、容量为 0、超载截断、批量降级、锁定后不可移动、撤销/重做、预算联动等。
-- 未发现需要单独 bugfix PR 的线上缺陷；主要缺陷在开发阶段通过测试和评审修正（如降级路径、锁定后撤销状态、固定成本丢失）。
+- 新增测试 **60 个**：条件校验 12 个、行程调整 4 个、候选 POI/拥挤度/人流 23 个、结果页 7 个、收藏分享/ICS 14 个。
+- 覆盖正常、边界和异常场景：日期边界、预算/人数/标签上限、必去必避冲突、城市无法解析、容量为 0、超载截断、批量降级、锁定后不可移动、撤销/重做、预算联动、分享 token 过期/篡改、分享页脱敏、跨天 ICS 等。
+- 未发现需要单独 bugfix PR 的线上缺陷；主要缺陷在开发阶段通过测试和评审修正。
 
 ---
 
@@ -134,8 +164,9 @@
 - 参与需求获取：问卷、访谈提纲、竞品对比、原始需求追溯。
 - 参与 SRS：功能概述、用例模型、UC-01/UC-02 业务分析、界面原型 S1–S6 交互说明。
 - 参与评审机制：对 #39 的 C.md 数据和 Issue 映射提出具体修正意见。
+- SDD：负责第 3/4 章，补齐模块设计、接口设计、路由与鉴权矩阵、引擎类图与生成时序图。
 - 会议与过程记录：参加 2 次小组会议，提供需求分析阶段材料。
-- **不足**：尚未提交独立的 `docs` 类型 PR；B6 的文档提交次数不足，后续需补 1–2 个文档 PR 或更多 Issue 讨论。
+- **不足**：独立 docs PR 仍偏少；B6 需要再补会议纪要或报告文档提交。
 
 ---
 
@@ -145,28 +176,28 @@
 
 | 评分项 | 自评 | 依据 |
 |---|---:|---|
-| B1 任务认领与闭环 | 待定 | 4 个 Issue 已认领；当前 1 个 closed（#5），#29/#30 待合并 |
-| B2 代码贡献质量 | 待定 | 20 个 feature commit、3 个 PR、39 个测试；已 merge 1 个 |
-| B3 PR 规范 | 待定 | 三个 PR 均有 `Closes/Part of`、变更说明、测试说明；待评审 |
+| B1 任务认领与闭环 | 待定 | 4 个 Issue 已认领；当前 3 个 Closed（#3/#5/#9），#8/#10 等合并 |
+| B2 代码贡献质量 | 待定 | 约 26 个 feature commit、6 个 PR、60 个测试；已合并 2 个 PR |
+| B3 PR 规范 | 待定 | 每个 PR 均有 `Closes/Part of`、变更说明、测试说明；#61/#62 等评审 |
 | B4 Code Review | 5/5 | 6 条有效评审，3 个不同 PR，均含问题/原因/建议 |
-| B5 测试与缺陷 | 3/3 | 39 个有效测试用例，超过 5 条下限 |
-| B6 协作与文档 | 待定 | 需求问卷、SRS、评审有贡献；独立 docs commit 不足 |
-| B7 贡献说明书与答辩 | 待定 | 本说明书完成；答辩待现场确认 |
+| B5 测试与缺陷 | 3/3 | 60 个有效测试用例，超过 5 条下限 |
+| B6 协作与文档 | 待定 | 需求问卷、SRS、SDD、评审有贡献；独立 docs PR 仍不足 |
+| B7 贡献说明书与答辩 | 待定 | 本说明书已更新；答辩待现场确认 |
 
 ### 7.2 不足
 
-1. 早期把精力放在功能实现上，没有及时推动 PR 合并；目前只有 1 个 merged PR、1 个 closed Issue。
-2. #9 先做了页面，真实接口依赖 #8，导致 Issue 不能闭环；后续应先确认依赖再排期。
-3. #10 尚未开始，收藏/分享链路还没验证。
-4. 评审数量达标，但评审集中在 #32/#33/#39；后续应对更多业务 PR 做评审。
+1. 早期把精力放在功能实现上，没有及时推动 PR 合并；目前只有 2 个 merged PR、3 个 closed Issue。
+2. #9 先做了页面，真实接口依赖 #8，导致 Issue 不能提前闭环；后续应先确认依赖再排期。
+3. #8/#10 代码完成但 PR 还卡在 review/串行依赖上，说明“写完”不等于“可交付”。
+4. #10 的二维码没有接入，分享面板先交付复制链接与 ICS 导出；这是明确的功能缺口。
 
 ### 7.3 下一步
 
-1. 推动 #29、#30 完成 review 并合并；#31 已合并，#5 已关闭。
-2. #29 合并后 #3 自动关闭；#30 只增加 merged PR，不关闭 #9。
-3. 等 #8 完成后补 #9 的真实保存接口、版本管理和并发检测。
-4. 开始 #10：保存、分享 token、`.ics` 导出、我的行程列表。
-5. 补 1–2 个文档 PR 或 Issue 讨论，提升 B6。
+1. 推动 A 合并 #54/#55，并 review/merge #61；B 重新 Approve #61。
+2. #8 合并后把 #62 的 base 改为 `main`，再 review/merge。
+3. 更新第 2 次报告的个人工作部分与数据。
+4. 补第 3/4 次会议纪要，提升 B6。
+5. 如果时间允许，再补 #10 的二维码。
 
 ---
 
