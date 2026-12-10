@@ -14,14 +14,19 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
+from sqlalchemy import select
 
 from app.api.itineraries import _load, _to_out
-from app.core.deps import DbDep
+from app.core.config import get_settings
+from app.core.deps import DbDep, OptionalTouristDep
 from app.core.errors import BusinessError, ErrorCode
+from app.core.security import TokenError
+from app.models.itinerary import Itinerary
 from app.schemas.condition import ConditionValidationOut, TravelConditionIn
 from app.schemas.itinerary import ItineraryOut, hhmm
 from app.services.condition_service import validate_condition
 from app.services.poi_repository import PoiRepository
+from app.services.share_service import ShareService
 from app.services.strategy_service import StrategyService
 
 router = APIRouter(tags=["pages"], include_in_schema=False)
@@ -300,6 +305,65 @@ def new_itinerary(request: Request) -> HTMLResponse:
     )
 
 
+@router.get("/itineraries", response_class=HTMLResponse)
+def my_itineraries(request: Request, tourist: OptionalTouristDep, session: DbDep) -> HTMLResponse:
+    """我的行程列表（UC-06 / Issue #10）。
+
+    未登录时仍返回页面，但只显示登录提示，不把 401 JSON 直接糊到浏览器上。
+    """
+    templates: Jinja2Templates = request.app.state.templates
+    rows: list[Itinerary] = []
+    if tourist is not None:
+        rows = list(
+            session.execute(
+                select(Itinerary)
+                .where(Itinerary.tourist_id == tourist.id)
+                .order_by(Itinerary.updated_at.desc())
+            )
+            .scalars()
+            .all()
+        )
+    return templates.TemplateResponse(
+        request,
+        "itinerary/list.html",
+        _context(
+            request,
+            itineraries=[_to_out(row, []) for row in rows],
+            login_required=tourist is None,
+        ),
+    )
+
+
+@router.get("/share/{token}", response_class=HTMLResponse)
+def shared_itinerary_page(request: Request, token: str, session: DbDep) -> HTMLResponse:
+    """公开只读分享页（UC-06）。"""
+    templates: Jinja2Templates = request.app.state.templates
+    try:
+        itinerary_id = ShareService(get_settings()).resolve(token)
+    except TokenError:
+        return templates.TemplateResponse(
+            request,
+            "itinerary/not_found.html",
+            _context(request, message="分享链接无效或已过期"),
+            status_code=404,
+        )
+    try:
+        context = _detail_context(session, itinerary_id)
+    except BusinessError:
+        return templates.TemplateResponse(
+            request,
+            "itinerary/not_found.html",
+            _context(request, message="分享的行程不存在或已被删除"),
+            status_code=404,
+        )
+    context["read_only"] = True
+    return templates.TemplateResponse(
+        request,
+        "itinerary/detail.html",
+        _context(request, **context),
+    )
+
+
 @router.get("/itineraries/{itinerary_id}", response_class=HTMLResponse)
 def itinerary_detail(request: Request, itinerary_id: int, session: DbDep) -> HTMLResponse:
     """行程结果页（UC-04 / Issue #8）。
@@ -317,6 +381,7 @@ def itinerary_detail(request: Request, itinerary_id: int, session: DbDep) -> HTM
             _context(request, message=exc.message),
             status_code=exc.resolved_status,
         )
+    context["read_only"] = False
     return templates.TemplateResponse(
         request,
         "itinerary/detail.html",

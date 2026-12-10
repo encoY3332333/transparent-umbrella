@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}我的行程{% endblock %}
+{% block content %}
+<section class="list-page">
+  <header class="list-head">
+    <div>
+      <div class="detail-kicker">收藏夹</div>
+      <h1>我的行程</h1>
+      <p class="muted">保存过的行程都在这里；点开可以继续调整或生成分享链接。</p>
+    </div>
+    <a class="btn" href="/itineraries/new">新建行程</a>
+  </header>
+
+  {% if login_required %}
+  <div class="notice notice-warn">
+    <strong>请先登录</strong>
+    <p>登录后才能保存行程和查看「我的行程」。匿名生成的行程仍然可以通过分享链接查看。</p>
+    <a class="btn" href="/">返回首页</a>
+  </div>
+  {% elif not itineraries %}
+  <div class="empty-state">
+    <h1>还没有保存的行程</h1>
+    <p class="muted">先生成一套方案，再在结果页点「保存到我的行程」。</p>
+    <a class="btn" href="/itineraries/new">去规划</a>
+  </div>
+  {% else %}
+  <div class="trip-grid">
+    {% for itinerary in itineraries %}
+    <a class="trip-card" href="/itineraries/{{ itinerary.id }}">
+      <div class="trip-card-top">
+        <span class="chip chip-ok">{{ itinerary.status }}</span>
+        <span class="muted">{{ itinerary.day_count }} 天 · {{ itinerary.party_size }} 人</span>
+      </div>
+      <h2>{{ itinerary.title }}</h2>
+      <p class="muted">{{ itinerary.city }} · {{ itinerary.start_date }}</p>
+      <div class="trip-card-bottom">
+        <span>预算 ¥{{ "%.0f"|format(itinerary.budget) }}</span>
+        <span>预计 ¥{{ "%.0f"|format(itinerary.total_cost) }}</span>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
