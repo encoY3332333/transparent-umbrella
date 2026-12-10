@@ -1,0 +1,39 @@
+{% from "macros/badges.html" import activity_badges %}
+<section class="map-view" aria-label="行程地图">
+  {% if map_available %}
+  <div class="map-canvas">
+    <div id="itinerary-map" class="leaflet-map" role="application"
+         aria-label="行程景点地图"></div>
+    <script type="application/json" id="itinerary-map-data">
+      {{ {"points": map_points, "segments": map_segments} | tojson }}
+    </script>
+    <ol class="map-legend">
+      {% for point in map_points %}
+      <li>
+        <span class="map-dot {{ 'is-crowded' if point.crowd_high else '' }}">D{{ point.day_no }}</span>
+        {{ point.name }}
+        {% if point.crowd_high %}<span class="chip chip-danger">拥挤</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+  </div>
+  <p class="muted map-note">地图使用本地 Leaflet 资源；无网络时仍显示标记与路线，底图瓦片不加载。</p>
+  {% else %}
+  <div class="notice notice-warn map-fallback">
+    <strong>地图暂不可用</strong>
+    <p>没有拿到景点坐标，已降级为按天列表。时间轴与预算仍然可用。</p>
+  </div>
+  <ol class="map-fallback-list">
+    {% for day in itinerary.days %}
+    <li>
+      <strong>Day {{ day.day_no }}</strong> · {{ day.date }}
+      <ul>
+        {% for activity in day.activities %}
+        <li>{{ activity.start_time }} {{ activity.poi_name }} {{ activity_badges(activity) }}</li>
+        {% endfor %}
+      </ul>
+    </li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+</section>

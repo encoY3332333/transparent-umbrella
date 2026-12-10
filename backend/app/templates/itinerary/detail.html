@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% from "macros/badges.html" import activity_badges %}
+
+{% block title %}{{ itinerary.title }}{% endblock %}
+
+{% block head %}
+{% if map_available %}
+<link rel="stylesheet" href="{{ url_for('static', path='vendor/leaflet/leaflet.css') }}">
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<section class="detail-page" data-itinerary-id="{{ itinerary.id }}">
+  <div class="detail-kicker">行程结果 · {{ itinerary.city }} · {{ itinerary.day_count }} 天 · {{ itinerary.party_size }} 人</div>
+  <header class="detail-head">
+    <div>
+      <h1>{{ itinerary.title }}</h1>
+      <p class="muted">
+        {{ itinerary.start_date }} 出发 ·
+        <span class="status-pill">{{ status_labels.get(itinerary.status, itinerary.status) }}</span>
+      </p>
+    </div>
+    <div class="detail-actions">
+      <a class="btn btn-ghost" href="/itineraries/{{ itinerary.id }}/adjust">调整行程</a>
+      <a class="btn" href="/itineraries/new">重新规划</a>
+    </div>
+  </header>
+
+  {% if itinerary.conflicts %}
+  <div class="notice notice-warn">
+    <strong>可行性提示</strong>
+    <ul class="details">
+      {% for conflict in itinerary.conflicts %}
+      <li class="{{ 'conflict-error' if conflict.severity == 'ERROR' else 'conflict-warn' }}">
+        {{ conflict.message }}
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  <div class="detail-layout" x-data="{ view: 'timeline' }" x-cloak>
+    <section class="detail-main">
+      <div class="view-tabs" role="tablist" aria-label="行程视图">
+        <button type="button" class="view-tab" :class="{ 'is-active': view === 'timeline' }"
+                @click="view = 'timeline'" data-view="timeline">时间轴</button>
+        <button type="button" class="view-tab" :class="{ 'is-active': view === 'map' }"
+                @click="view = 'map'" data-view="map">地图</button>
+      </div>
+
+      <div x-show="view === 'timeline'" x-transition.opacity>
+        {% include "itinerary/_timeline.html" %}
+      </div>
+      <div x-show="view === 'map'" x-transition.opacity>
+        {% include "itinerary/_map.html" %}
+      </div>
+    </section>
+
+    <aside class="detail-side">
+      {% include "itinerary/_budget.html" %}
+      {% if itinerary.reasons %}
+      <section class="side-card">
+        <h2>推荐理由</h2>
+        <ul class="reasons">
+          {% for reason in itinerary.reasons %}
+          <li><span class="basis">{{ reason.basis }}</span>{{ reason.text }}</li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+    </aside>
+  </div>
+
+  <div id="activity-drawer" class="activity-drawer" aria-live="polite"></div>
+</section>
+{% if map_available %}
+<script src="{{ url_for('static', path='vendor/leaflet/leaflet.js') }}"></script>
+<script src="{{ url_for('static', path='js/itinerary-map.js') }}"></script>
+{% endif %}
+{% endblock %}

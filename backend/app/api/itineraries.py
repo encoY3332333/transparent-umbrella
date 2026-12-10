@@ -267,6 +267,25 @@ def generate_itinerary(
     )
 
 
+@router.get(
+    "/itineraries/{itinerary_id}",
+    response_model=ApiResponse[ItineraryOut],
+    summary="查询一套已生成的行程",
+)
+def get_itinerary(itinerary_id: int, session: DbDep) -> ApiResponse[ItineraryOut]:
+    """详情接口（UC-04 / Issue #8）。
+
+    生成接口把行程落库后，结果页只拿 id 回查，既避免把整份行程塞进
+    sessionStorage，也让刷新页面后还能看到同一套方案。
+    冲突不落库，因此这里按「无已知冲突」返回；需要冲突时由生成接口的
+    响应携带，页面不会伪造冲突。
+    """
+    rows = _load(session, [itinerary_id])
+    if not rows:
+        raise BusinessError(ErrorCode.NOT_FOUND, message="行程不存在或已被删除")
+    return ApiResponse.ok(_to_out(rows[0], []))
+
+
 def _form_to_payload(form: object) -> dict[str, object]:
     """`application/x-www-form-urlencoded` → `GenerateRequest` 能吃的 dict。
 

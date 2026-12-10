@@ -8,6 +8,7 @@
   {# 前端依赖一律本地文件，不引 CDN：答辩现场断网也要能跑（Issue #1） #}
   <script src="{{ url_for('static', path='vendor/htmx.min.js') }}" defer></script>
   <script src="{{ url_for('static', path='vendor/alpine.min.js') }}" defer></script>
+  {% block head %}{% endblock %}
 </head>
 <body>
   <header class="site-header">

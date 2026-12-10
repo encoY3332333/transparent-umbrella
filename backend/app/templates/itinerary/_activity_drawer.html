@@ -1,0 +1,27 @@
+<div class="drawer-panel">
+  <div class="drawer-head">
+    <div>
+      <div class="muted">Day {{ activity.day_no }} · {{ activity.date }}</div>
+      <h2>{{ activity.name }}</h2>
+    </div>
+    <button type="button" class="icon-btn" data-close-drawer
+            onclick="this.closest('#activity-drawer').innerHTML=''" aria-label="关闭">×</button>
+  </div>
+  <dl class="drawer-list">
+    <dt>时间</dt><dd>{{ activity.start_time }}–{{ activity.end_time }}</dd>
+    <dt>类型</dt><dd>{{ activity.category }}</dd>
+    <dt>费用</dt><dd>¥{{ "%.0f"|format(activity.cost) }}</dd>
+    <dt>通勤</dt><dd>{{ activity.travel_minutes }} 分钟</dd>
+    {% if activity.crowd_index is not none %}
+    <dt>拥挤度</dt><dd>{{ activity.crowd_index }}{% if activity.crowd_index >= 80 %}（拥挤）{% endif %}</dd>
+    {% endif %}
+    {% if activity.address %}
+    <dt>地址</dt><dd>{{ activity.address }}</dd>
+    {% endif %}
+    {% if activity.lat is not none and activity.lng is not none %}
+    <dt>坐标</dt><dd>{{ "%.4f"|format(activity.lat) }}, {{ "%.4f"|format(activity.lng) }}</dd>
+    {% endif %}
+    <dt>状态</dt><dd>{{ '已锁定' if activity.locked else '可调整' }}</dd>
+  </dl>
+  <p class="muted">来源：行程生成结果中的活动记录。</p>
+</div>

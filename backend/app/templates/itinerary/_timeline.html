@@ -1,0 +1,46 @@
+{% from "macros/badges.html" import activity_badges %}
+<section class="timeline-view" aria-label="按天时间轴">
+  {% for day in itinerary.days %}
+  <article class="day-card" data-day="{{ day.day_no }}">
+    <header class="day-head">
+      <h2>Day {{ day.day_no }}</h2>
+      <span class="muted">{{ day.date }}</span>
+    </header>
+    {% if day.activities %}
+    <ol class="timeline">
+      {% for activity in day.activities %}
+      <li class="timeline-item" data-activity-id="{{ activity.id }}"
+          data-crowd="{{ 'high' if activity.crowd_index is not none and activity.crowd_index >= 80 else 'low' }}">
+        <div class="timeline-time">
+          <strong>{{ activity.start_time }}</strong>
+          <span>{{ activity.end_time }}</span>
+        </div>
+        <button type="button" class="activity-card"
+                hx-get="/itineraries/{{ itinerary.id }}/activities/{{ activity.id }}"
+                hx-target="#activity-drawer"
+                hx-swap="innerHTML"
+                aria-label="查看 {{ activity.poi_name }} 详情">
+          <span class="activity-title">
+            {{ activity.poi_name }}
+            {{ activity_badges(activity) }}
+          </span>
+          <span class="activity-meta">
+            {{ activity.category }} · ¥{{ "%.0f"|format(activity.cost) }}
+            {% if activity.travel_minutes %} · 通勤 {{ activity.travel_minutes }} 分钟{% endif %}
+          </span>
+          {% if activity.locked %}<span class="chip chip-lock">已锁定</span>{% endif %}
+          {% for warning in activity.warnings %}
+          <span class="activity-warning">{{ warning }}</span>
+          {% endfor %}
+        </button>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <p class="free-slot">这一天还没有排活动。
+      {% for hint in day.free_slot_hint %}<span class="muted">{{ hint }}</span>{% endfor %}
+    </p>
+    {% endif %}
+  </article>
+  {% endfor %}
+</section>

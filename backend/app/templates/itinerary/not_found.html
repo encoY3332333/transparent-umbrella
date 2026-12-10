@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}行程不存在{% endblock %}
+{% block content %}
+<section class="empty-state">
+  <h1>找不到这套行程</h1>
+  <p class="muted">{{ message or "它可能已被删除，或者链接不完整。" }}</p>
+  <a class="btn" href="/itineraries/new">重新规划一套</a>
+</section>
+{% endblock %}
