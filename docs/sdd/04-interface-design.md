@@ -67,7 +67,7 @@
 | ③ | 验证码字段 | `smsCode` | `code`（同时兼容 `smsCode`） | 文档已注明两者等价 |
 | ④ | 偏好接口路径/字段 | `/api/tourists/me/preference`；四字段 | 一致（`tourist` 表四列 + 建档时间） | 一致 |
 | ⑤ | 未建档查询 | `data: null` | 一致（`GET` 与 `me` 都返回 `null`） | 一致 |
-| ⑥ | 生成接口的可选参数 | 3.1 声明 `variantCount`（默认 2）、`seed` | **请求体不接收这两个字段**：`schemas/itinerary.py::GenerateRequest` 只有 destCity / startDate / endDate / budget / partySize / originCity / partyType / preferenceTags / mustVisit / avoidPOI，且模型配置 `extra="forbid"` | **未对齐**：前端照 api.md 传 `variantCount` 会被打回 400 `PARAM_INVALID`。二选一：在 `GenerateRequest` 加两个可选字段，或在 api.md 标注"本期不开放，方案数由引擎决定（1–3 套）" |
+| ⑥ | 生成接口的可选参数 | 3.1 声明 `variantCount`（默认 2）、`seed` | **请求体不接收这两个字段**：`schemas/itinerary.py::GenerateRequest` 只有 destCity / startDate / endDate / budget / partySize / originCity / partyType / preferenceTags / mustVisit / avoidPOI，且模型配置 `extra="forbid"` | **已拍板（2026-12-03 评审）**：本期不开放这两个字段、不改 `GenerateRequest`；方案数由引擎决定 1–3 套。`docs/api.md` 3.1 标注为「预留字段，本期不接收」，前端不得传参 |
 | ⑦ | 内部片段接口 | 未记录 | `/api/itineraries/generate.fragment` 已存在 | 在 api.md 补一条"内部接口"说明：不属于对外契约，改它不算破坏性变更 |
 | ⑧ | 第 5–8 章（调整/保存/分享/反馈/POI） | 契约完整 | **全部未实现**（无 `adjust_service`、`share`、`feedback`、POI 写接口） | 本章按 `○` 记账，见下表 |
 
@@ -99,4 +99,4 @@
 - [x] 未实现接口明确标 `○` 并写 Issue 编号
 - [x] 不重复抄写字段表，全部指向 `docs/api.md` 小节号
 - [x] `rollback` 是否存在、`admin` 是否有鉴权——两个待确认项均已核对并给出结论
-- [ ] 待 A/B 复核：4.3-⑥（`variantCount` / `seed` 是否接收）需要改动 api.md 或代码，属跨人决策
+- [x] 4.3-⑥（`variantCount` / `seed`）已拍板：**本期不开放**，不改 `GenerateRequest`（`extra="forbid"`），方案数由引擎决定 1–3 套；`docs/api.md` 3.1 同步标注「预留字段，本期不接收」（独立小 PR 跟进）
