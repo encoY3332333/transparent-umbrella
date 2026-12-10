@@ -21,8 +21,13 @@
       </p>
     </div>
     <div class="detail-actions">
+      {% if not read_only %}
       <a class="btn btn-ghost" href="/itineraries/{{ itinerary.id }}/adjust">调整行程</a>
       <a class="btn" href="/itineraries/new">重新规划</a>
+      {% else %}
+      <span class="chip chip-lock">只读分享</span>
+      <a class="btn" href="/itineraries/new">我也要规划</a>
+      {% endif %}
     </div>
   </header>
 
@@ -58,6 +63,56 @@
 
     <aside class="detail-side">
       {% include "itinerary/_budget.html" %}
+      {% if not read_only %}
+      <section class="side-card share-panel" data-itinerary-id="{{ itinerary.id }}">
+        <h2>保存与分享</h2>
+        <p class="muted">保存后可在「我的行程」里继续调整；分享链接 7 天有效。</p>
+        <div class="share-actions">
+          <button type="button" class="btn" data-save-itinerary>保存到我的行程</button>
+          <button type="button" class="btn btn-ghost" data-share-itinerary>生成分享链接</button>
+          <a class="btn btn-ghost" href="/api/itineraries/{{ itinerary.id }}/ics">导出日历</a>
+        </div>
+        <div id="share-status" class="share-status" role="status"></div>
+        <div id="share-link" class="share-link"></div>
+        <a class="muted" href="/itineraries">查看我的行程 →</a>
+      </section>
+      <script>
+        (function () {
+          var panel = document.querySelector(".share-panel");
+          if (!panel) return;
+          var id = panel.dataset.itineraryId;
+          var status = document.getElementById("share-status");
+          var linkBox = document.getElementById("share-link");
+
+          async function call(url, options) {
+            var response = await fetch(url, options);
+            var payload = await response.json().catch(function () { return {}; });
+            if (!response.ok) throw new Error(payload.message || "请求失败");
+            return payload;
+          }
+
+          panel.querySelector("[data-save-itinerary]").addEventListener("click", async function () {
+            try {
+              await call("/api/itineraries/" + id + "/save", { method: "POST" });
+              status.textContent = "已保存到我的行程";
+            } catch (err) {
+              status.textContent = err.message === "请先登录" ? "请先登录后再保存" : err.message;
+            }
+          });
+
+          panel.querySelector("[data-share-itinerary]").addEventListener("click", async function () {
+            try {
+              var payload = await call("/api/itineraries/" + id + "/share", { method: "POST" });
+              var url = payload.data.shareUrl;
+              status.textContent = "链接已生成：" + payload.data.expiresAt.slice(0, 10) + " 前有效";
+              linkBox.innerHTML = '<a href="' + url + '" target="_blank" rel="noopener">' + url + "</a>";
+            } catch (err) {
+              status.textContent = err.message === "请先登录" ? "请先登录后再分享" : err.message;
+            }
+          });
+        })();
+      </script>
+      {% endif %}
       {% if itinerary.reasons %}
       <section class="side-card">
         <h2>推荐理由</h2>
