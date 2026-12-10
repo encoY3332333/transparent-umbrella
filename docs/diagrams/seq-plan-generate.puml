@@ -1,0 +1,80 @@
+@startuml seq-plan-generate
+' UC-03 生成编排 · 时序图（SDD 第 3 章 3.3）
+' 参与者与消息名取自 services/plan_service.py、services/engine_bridge.py、engine/*.py（main@9c4c274）
+
+skinparam shadowing false
+skinparam defaultFontName "Microsoft YaHei"
+skinparam sequenceMessageAlign center
+autonumber
+
+actor "游客" as T
+boundary "页面\nS4 生成中" as UI
+participant "api/itineraries.py" as API
+participant "PlanService\n(plan_service.py)" as PS
+participant "PoiRepository\n(poi_repository.py)" as REPO
+participant "StrategyEnginePacker\n(engine_bridge.py)" as BRIDGE
+participant "StrategyEngine\n(strategy_engine.py)" as SE
+participant "CandidateSelector\n(selector.py)" as SEL
+participant "Scorer\n(scorer.py)" as SC
+participant "Packer\n(packer.py)" as PK
+database "Itinerary / ItineraryDay\n/ Activity" as DB
+
+T -> UI : 点击「生成行程」
+UI -> API : POST /api/itineraries/generate（或 generate.fragment）
+API -> API : GenerateRequest → Requirement
+API -> API : _context() 组装 PlanContext
+note right of API
+  _context() 在此调 StrategyService.current()
+  取当前生效权重（60s TTL），
+  写入 PlanContext.strategy_weights
+end note
+
+API -> PS : generate(requirement, context)
+PS -> REPO : read_pois(session, city)
+REPO --> PS : list[Poi]（max_rows=300）
+note right of PS
+  ctx_pois() 校验 POI 池；
+  空池由 CandidateSelector 抛 InsufficientPoiData，
+  宁可报错也不出空方案。
+end note
+
+PS -> BRIDGE : plan(requirement, context)
+BRIDGE -> BRIDGE : _build_request() / _engine_for(weights)
+BRIDGE -> BRIDGE : _to_engine_weights()（preference → pref）
+BRIDGE -> SE : plan(request, candidates)
+
+== 选点 ==
+SE -> SEL : select(requirement, pois)
+SEL -> SEL : 同城 + 偏好/必去/必避过滤
+SEL --> SE : list[Candidate]（规模 [20,300]）
+
+== 打分 + 装箱（按策略池各跑一遍） ==
+loop _pref_pool / _cheap_pool / _scope_pool
+  SE -> SC : score(poi, ctx) → ScoreBreakdown
+  SC --> SE : total（五项加权）
+  SE -> PK : plan(slots, candidates)
+  PK -> PK : _plan_one_day() 贪心装箱，预留用餐/休息
+  PK --> SE : DayPlan
+end
+SE -> SE : _dedupe(overlap_ratio) → 保留 1–3 套
+SE --> BRIDGE : list[PlanResult]
+BRIDGE -> BRIDGE : _to_draft() + build_reasons()
+BRIDGE --> PS : list[PlanDraft]
+
+== 落库（唯一事务边界） ==
+PS -> PS : with session.begin()   ' plan_service.py:153
+PS -> DB : _persist()：add + flush
+DB --> PS : itineraryId
+PS --> API : GenerationResult（plans / duration_ms / degraded）
+API --> UI : 200 + 1–3 套方案
+UI --> T : 时间轴 + 预算条 + 降级提示（若有）
+
+note over PS, BRIDGE
+  **未接线的部分（如实标注）**
+  · adapters/ 未被本链路调用 → BR-10 的 60 次计数不触发，
+    PlanContext.degraded_sources 恒为空
+  · FeasibilityChecker / BudgetIterator 无实现（#7）
+    → 时间冲突与降本迭代不在本图中
+end note
+
+@enduml

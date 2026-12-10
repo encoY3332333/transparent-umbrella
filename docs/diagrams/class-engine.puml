@@ -1,0 +1,124 @@
+@startuml class-engine
+' 排程引擎类图（SDD 第 3 章 3.4）
+' 只画 backend/app/engine/ 下的真实符号；每个 package 名即源文件
+' 设计阶段才有、代码中不存在的类不画（FeasibilityChecker 仅 Protocol，用虚线标出）
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName "Microsoft YaHei"
+skinparam packageStyle rectangle
+
+package "engine/protocols.py（契约，ADR-002）" #EEF2F7 {
+  class Requirement
+  class PlanContext {
+    + requirement : Requirement
+    + pois : tuple[Poi, ...]
+    + strategy_weights : Mapping[str, float] | None
+    + degraded_sources : tuple[str, ...]
+  }
+  class PlanDraft
+  class ActivityDraft
+  class Conflict
+  interface "CandidateSelector（Protocol）" as SEL_PROTO
+  interface PlanPacker as PACKER_PROTO
+  interface FeasibilityChecker as FEAS_PROTO
+}
+
+package "engine/selector.py" #E8F0FE {
+  class Poi
+  class SelectionCriteria
+  class Candidate
+  class CandidateSelector {
+    + select(requirement, pois) : list[Candidate]
+  }
+  class InsufficientPoiData
+}
+
+package "engine/scorer.py" #FFF4E5 {
+  class Weights {
+    + __post_init__()
+    + perturbed(name, delta) : Weights
+  }
+  class TouristProfile
+  class Scorer {
+    + score(poi, ctx) : ScoreBreakdown
+    + total(...) : float
+  }
+  class ScoreBreakdown
+}
+
+package "engine/packer.py" #EAF7EA {
+  class Packer {
+    + plan(...) : list[PlanResult]
+  }
+  class DayPlan
+  class PlanResult
+  class PackError
+  class "build_reasons()" as REASONS <<function>>
+}
+
+package "engine/crowd.py · travel.py" #F3E8FF {
+  class CrowdIndexCalculator {
+    + calculate(volume, capacity) : int
+  }
+  class TravelMatrix {
+    + get(src, dst) : int
+    + from_pairs(...)
+  }
+}
+
+package "engine/strategy_engine.py" #FDE8E8 {
+  class PlanRequest
+  class StrategyEngine {
+    + plan(request, candidates) : list[PlanResult]
+    - _run_once()
+    - _dedupe()
+  }
+}
+
+' ---- 契约实现关系 ----
+CandidateSelector ..|> SEL_PROTO
+Packer ..|> PACKER_PROTO
+
+' ---- 调用方向 ----
+StrategyEngine --> SEL_PROTO
+StrategyEngine --> Scorer
+StrategyEngine --> Packer
+StrategyEngine --> PlanRequest
+CandidateSelector --> Poi
+CandidateSelector --> Candidate
+Candidate --> Poi
+Scorer --> Weights
+Scorer --> TouristProfile
+Scorer --> ScoreBreakdown
+Packer --> DayPlan
+PlanResult o-- DayPlan
+Packer --> REASONS
+CandidateSelector ..> CrowdIndexCalculator : 拥挤度（注册/构造时注入）
+Packer ..> TravelMatrix : 通勤时长
+
+' ---- 组合关系 ----
+PlanContext *-- Requirement
+
+note bottom of FEAS_PROTO
+  **○ 仅设计**：engine/protocols.py 只有 Protocol，
+  没有任何实现类。时间冲突 / 开放时间 / 通勤不足
+  三类校验与预算降本迭代同属 Issue #7，尚未落地。
+  因此 UC-03 的 AC-2 目前无法自动验证。
+end note
+
+note right of PlanContext
+  strategy_weights 由编排层
+  （services/engine_bridge.py）注入，
+  引擎自身不查库、不读配置，
+  这是 engine 层可脱离 DB 单测的前提。
+end note
+
+note bottom of Scorer
+  Score = w_pref·PrefMatch + w_weather·WeatherFit
+        − w_crowd·CrowdIndex − w_travel·Travel/30
+        − w_cost·Price/Budget
+  未知值取中性 0.5，不取 0（未知 ≠ 不拥挤）。
+end note
+
+@enduml
