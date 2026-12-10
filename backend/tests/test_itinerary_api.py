@@ -169,7 +169,10 @@ class TestGenerateJson:
         plan = data["itineraries"][0]
         # 出参必须是 camelCase——前端照着 api.md 写的
         assert plan["dayCount"] == 4
-        assert plan["budgetBreakdown"] == {"ticket": 120.0}
+        # 四类口径必须与 `budgetSummary.breakdown` 同源（api.md 3.1 写的是 ticket/meal/hotel/transit）
+        assert set(plan["budgetBreakdown"]) == {"ticket", "meal", "hotel", "transit"}
+        assert plan["budgetBreakdown"]["ticket"] == 120.0
+        assert plan["budgetBreakdown"] == plan["budgetSummary"]["breakdown"]
         assert plan["reasons"][0]["basis"] == "BR-23"
 
         activity = plan["days"][0]["activities"][0]

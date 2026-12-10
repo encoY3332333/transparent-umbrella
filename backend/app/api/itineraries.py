@@ -164,7 +164,9 @@ def _to_out(itinerary: Itinerary, conflicts: list[Conflict]) -> ItineraryOut:
         budget=round(itinerary.budget, 2),
         total_cost=round(itinerary.total_cost, 2),
         total_minutes=itinerary.total_minutes,
-        budget_breakdown={"ticket": _ticket_cost(days)},
+        # 旧字段保留（前端 `plan_result.html` 仍读 `.ticket`），但口径改为与
+        # `budget_summary.breakdown` 同源的四类，避免两套算法给出不同数字。
+        budget_breakdown=dict(budget_view[0].breakdown),
         reasons=_parse_reasons(itinerary.reasons_json),
         conflicts=[
             ConflictOut(code=c.code, message=c.message, severity=c.severity, day_index=c.day_index)
