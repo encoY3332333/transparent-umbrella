@@ -16,6 +16,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.api.pages import _detail_context
 from app.core.config import Settings
 from app.core.deps import get_db
 from app.main import create_app
@@ -167,6 +168,67 @@ def test_detail_renders_map_when_coordinates_exist(
     assert "leaflet.css" in body
     assert "陕西历史博物馆" in body
     assert "大雁塔" in body
+
+
+def test_map_segments_do_not_cross_days(
+    page_client: TestClient, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    itinerary = _seed(db)
+    itinerary.day_plans[0].activities.append(
+        Activity(
+            poi_id=207,
+            poi_name="西安城墙",
+            category="SIGHT",
+            start_minute=840,
+            end_minute=960,
+            price=54.0,
+            travel_minutes=20,
+            crowd_index=30,
+            crowd_shifted=False,
+            long_transfer=False,
+            locked=False,
+        )
+    )
+    itinerary.day_plans[1].activities.append(
+        Activity(
+            poi_id=208,
+            poi_name="回民街",
+            category="FOOD",
+            start_minute=840,
+            end_minute=960,
+            price=80.0,
+            travel_minutes=25,
+            crowd_index=70,
+            crowd_shifted=False,
+            long_transfer=False,
+            locked=False,
+        )
+    )
+    db.commit()
+
+    class FakePoi:
+        def __init__(self, poi_id: int, name: str, lat: float, lng: float) -> None:
+            self.id = poi_id
+            self.name = name
+            self.lat = lat
+            self.lng = lng
+
+    monkeypatch.setattr(
+        PoiRepository,
+        "read_pois",
+        lambda self, session, city: [
+            FakePoi(205, "陕西历史博物馆", 34.22, 108.94),
+            FakePoi(207, "西安城墙", 34.25, 108.95),
+            FakePoi(206, "大雁塔", 34.20, 108.96),
+            FakePoi(208, "回民街", 34.26, 108.93),
+        ],
+    )
+    context = _detail_context(db, itinerary.id)
+    segments = context["map_segments"]
+
+    assert len(segments) == 2
+    assert {segment["day_no"] for segment in segments} == {1, 2}
+    assert all(segment["from_index"] != segment["to_index"] for segment in segments)
 
 
 def test_activity_drawer_returns_details(page_client: TestClient, db: Session) -> None:

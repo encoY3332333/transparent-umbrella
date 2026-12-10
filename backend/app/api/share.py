@@ -6,7 +6,7 @@ from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Request, Response
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.itineraries import _load, _to_out
@@ -23,7 +23,6 @@ from app.services.share_service import ShareService
 
 router = APIRouter(tags=["share"])
 
-MAX_SAVED_ITINERARIES = 50
 CST = ZoneInfo("Asia/Shanghai")
 
 
@@ -67,23 +66,12 @@ def save_itinerary(
     payload: SaveItineraryIn | None = None,
 ) -> ApiResponse[ItineraryOut]:
     itinerary = _get_itinerary(session, itinerary_id)
-    if itinerary.tourist_id is not None and itinerary.tourist_id != tourist.id:
-        raise BusinessError(ErrorCode.FORBIDDEN, message="无权保存他人的行程")
-
-    if itinerary.tourist_id != tourist.id:
-        saved = session.scalar(
-            select(func.count()).select_from(Itinerary).where(Itinerary.tourist_id == tourist.id)
-        )
-        if int(saved or 0) >= MAX_SAVED_ITINERARIES:
-            raise BusinessError(
-                ErrorCode.CONFLICT,
-                message=f"最多保存 {MAX_SAVED_ITINERARIES} 份行程，请先删除最早的一份",
-            )
-
-    itinerary.tourist_id = tourist.id
-    if payload is not None and payload.name:
-        itinerary.title = payload.name
-    session.commit()
+    ShareService(get_settings()).save(
+        session,
+        itinerary,
+        tourist,
+        name=payload.name if payload is not None else None,
+    )
     return ApiResponse.ok(_to_out(_get_itinerary(session, itinerary_id), []))
 
 

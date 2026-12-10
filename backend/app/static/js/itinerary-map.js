@@ -20,31 +20,46 @@
   map.setView([points[0].lat, points[0].lng], 13);
 
   var latlngs = [];
-  var markers = {};
-  points.forEach(function (point) {
+  var dayGroups = {};
+  points.forEach(function (point, index) {
     var latlng = [point.lat, point.lng];
     latlngs.push(latlng);
-    var marker = L.marker(latlng).addTo(map);
-    marker.bindPopup(
+    if (!dayGroups[point.day_no]) dayGroups[point.day_no] = [];
+    dayGroups[point.day_no].push(index);
+    L.marker(latlng).addTo(map).bindPopup(
       "<strong>" + escapeHtml(point.name) + "</strong><br>" +
       "Day " + point.day_no + " · " + escapeHtml(point.start_time || "") +
       "<br>¥" + Number(point.cost || 0).toFixed(0)
     );
-    markers[point.day_no] = marker;
+  });
+
+  var dayColors = ["#2563eb", "#0f766e", "#b45309", "#7c3aed", "#be123c"];
+  Object.keys(dayGroups).sort().forEach(function (day, index) {
+    var group = dayGroups[day];
+    if (group.length < 2) return;
+    var route = group.map(function (pointIndex) {
+      return [points[pointIndex].lat, points[pointIndex].lng];
+    });
+    L.polyline(route, {
+      color: dayColors[index % dayColors.length],
+      weight: 3,
+      dashArray: "7 5"
+    }).addTo(map);
+  });
+
+  (data.segments || []).forEach(function (segment) {
+    // segments 已由后端按 day_no 过滤，只用索引取端点，不再假设 points 全连。
+    var a = points[segment.from_index];
+    var b = points[segment.to_index];
+    if (!a || !b) return;
+    var mid = [(a.lat + b.lat) / 2, (a.lng + b.lng) / 2];
+    L.marker(mid, {
+      icon: L.divIcon({ className: "commute-label", html: segment.minutes + " 分钟", iconSize: [64, 20] }),
+      interactive: false
+    }).addTo(map);
   });
 
   if (latlngs.length > 1) {
-    L.polyline(latlngs, { color: "#2563eb", weight: 3, dashArray: "7 5" }).addTo(map);
-    (data.segments || []).forEach(function (segment, index) {
-      var a = points[index];
-      var b = points[index + 1];
-      if (!a || !b) return;
-      var mid = [(a.lat + b.lat) / 2, (a.lng + b.lng) / 2];
-      L.marker(mid, {
-        icon: L.divIcon({ className: "commute-label", html: segment.minutes + " 分钟", iconSize: [64, 20] }),
-        interactive: false
-      }).addTo(map);
-    });
     map.fitBounds(latlngs, { padding: [26, 26] });
   }
 
