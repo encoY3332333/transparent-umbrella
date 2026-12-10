@@ -126,16 +126,12 @@ def _valid_payload(**overrides: object) -> dict[str, object]:
 
 def test_feedback_requires_login(client: TestClient, db: Session) -> None:
     _, itinerary = _seed(db)
-    response = client.post(
-        f"/api/itineraries/{itinerary.id}/feedback", json=_valid_payload()
-    )
+    response = client.post(f"/api/itineraries/{itinerary.id}/feedback", json=_valid_payload())
     assert response.status_code == 401
     assert response.json()["code"] == "UNAUTHORIZED"
 
 
-def test_submit_feedback_saves_snapshot_and_relations(
-    client: TestClient, db: Session
-) -> None:
+def test_submit_feedback_saves_snapshot_and_relations(client: TestClient, db: Session) -> None:
     tourist, itinerary = _seed(db)
     response = client.post(
         f"/api/itineraries/{itinerary.id}/feedback",
@@ -203,7 +199,9 @@ def test_sensitive_word_rejected_with_hits(client: TestClient, db: Session) -> N
     assert response.status_code == 400
     body = response.json()
     assert body["code"] == "PARAM_INVALID"
-    assert any(detail["field"] == "comment" and "赌博" in detail["reason"] for detail in body["details"])
+    assert any(
+        detail["field"] == "comment" and "赌博" in detail["reason"] for detail in body["details"]
+    )
 
 
 def test_24h_repeat_updates_same_record(client: TestClient, db: Session) -> None:
@@ -215,9 +213,7 @@ def test_24h_repeat_updates_same_record(client: TestClient, db: Session) -> None
     assert first.status_code == 200
     first_id = first.json()["data"]["id"]
 
-    second = client.post(
-        url, json=_valid_payload(rating=5, comment="第二次更新"), headers=headers
-    )
+    second = client.post(url, json=_valid_payload(rating=5, comment="第二次更新"), headers=headers)
     assert second.status_code == 200
     assert second.json()["data"]["id"] == first_id
     assert second.json()["data"]["updated"] is True
@@ -257,9 +253,7 @@ def test_feedback_tags_endpoint_is_public(client: TestClient) -> None:
 
 def test_feedback_page_renders_form(client: TestClient, db: Session) -> None:
     tourist, itinerary = _seed(db)
-    response = client.get(
-        f"/itineraries/{itinerary.id}/feedback", headers=_headers(tourist)
-    )
+    response = client.get(f"/itineraries/{itinerary.id}/feedback", headers=_headers(tourist))
     assert response.status_code == 200
     body = response.text
     assert "总体满意度" in body
@@ -269,7 +263,7 @@ def test_feedback_page_renders_form(client: TestClient, db: Session) -> None:
     assert "comment.length + '/500'" in body
     assert "提交反馈" in body
     # AC-3：未选星级时提交按钮禁用
-    assert ":disabled=\"rating === 0" in body
+    assert ':disabled="rating === 0' in body
 
 
 def test_feedback_page_public_shows_login_hint(client: TestClient, db: Session) -> None:
