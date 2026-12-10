@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+
+{% block title %}评价行程 · {{ itinerary.title }}{% endblock %}
+
+{% block head %}
+<style>
+  .star-rating { display: flex; gap: 6px; font-size: 30px; line-height: 1; }
+  .star-rating button { background: none; border: 0; cursor: pointer; color: #cbd5e1; padding: 2px; }
+  .star-rating button.is-active { color: #f59e0b; }
+  .star-rating button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+  .char-count { font-size: 13px; color: #64748b; text-align: right; margin-top: 4px; }
+  .char-count.is-full { color: #dc2626; font-weight: 600; }
+  .sensitive-preview { margin-top: 8px; padding: 10px 12px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; color: #991b1b; font-size: 14px; white-space: pre-wrap; }
+  .sensitive-preview mark { background: #fde68a; padding: 0 2px; border-radius: 3px; }
+  .feedback-success { padding: 12px 14px; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; color: #065f46; margin-bottom: 14px; }
+  .feedback-error { padding: 12px 14px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; color: #991b1b; margin-bottom: 14px; }
+  .feedback-meta { color: #64748b; font-size: 13px; margin-bottom: 16px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">UC-07 · ITINERARY FEEDBACK</p>
+  <h1>评价这次行程</h1>
+  <p class="lede">你的评分、问题标签与文字反馈会连同当前策略参数版本一起保存，用于后续推荐策略迭代。</p>
+</section>
+
+<div class="card form-card"
+     x-data="feedbackForm({{ itinerary.id }}, {{ tags | tojson }}, {{ 'true' if tourist else 'false' }})">
+  <p class="feedback-meta">行程：{{ itinerary.title }}（{{ itinerary.city }} · {{ itinerary.days }} 天）</p>
+
+  {% if not tourist %}
+  <div class="feedback-error" role="alert">
+    提交反馈需要先登录。请先在「规划条件」页获取验证码登录，登录后回到本页提交。
+  </div>
+  {% endif %}
+
+  <div x-show="success" class="feedback-success" role="status" x-text="success"></div>
+  <div x-show="error" class="feedback-error" role="alert" x-text="error"></div>
+
+  <form @submit.prevent="submit()" novalidate>
+    <div class="field">
+      <span>总体满意度 <span style="color:#dc2626">*</span></span>
+      <div class="star-rating" role="radiogroup" aria-label="满意度评分">
+        <template x-for="n in 5" :key="n">
+          <button type="button" role="radio" :aria-checked="rating === n"
+                  :class="{ 'is-active': rating >= n }"
+                  @click="rating = n" x-text="'★'"></button>
+        </template>
+      </div>
+      <p class="muted" x-show="rating === 0">请选择 1–5 星后才能提交。</p>
+    </div>
+
+    <fieldset class="tags-field">
+      <legend>遇到的问题（可多选，最多 5 个）</legend>
+      <div class="tag-list">
+        <template x-for="tag in presetTags" :key="tag">
+          <label class="tag-item">
+            <input type="checkbox" x-model="selected" :value="tag">
+            <span x-text="tag"></span>
+          </label>
+        </template>
+      </div>
+    </fieldset>
+
+    <label class="field">
+      <span>文字反馈（选填，最多 500 字）</span>
+      <textarea x-model="comment" maxlength="500" rows="5"
+                placeholder="例如：第三天安排有点满，希望留出休息时间……"></textarea>
+      <div class="char-count" :class="{ 'is-full': comment.length >= 500 }"
+           x-text="comment.length + '/500'"></div>
+      <div class="sensitive-preview" x-show="hits.length" x-html="highlighted"></div>
+    </label>
+
+    <div class="form-actions">
+      <button class="btn" type="submit"
+              :disabled="rating === 0 || submitting || !isLoggedIn"
+              x-text="submitting ? '提交中…' : '提交反馈'"></button>
+      <a class="btn btn-ghost" href="/itineraries/{{ itinerary.id }}">返回行程详情</a>
+      <span class="muted" x-show="rating === 0">未选择满意度时提交按钮不可用</span>
+    </div>
+  </form>
+</div>
+
+<script>
+function feedbackForm(itineraryId, presetTags, isLoggedIn) {
+  return {
+    itineraryId: itineraryId,
+    presetTags: presetTags,
+    isLoggedIn: isLoggedIn,
+    rating: 0,
+    selected: [],
+    comment: '',
+    submitting: false,
+    success: '',
+    error: '',
+    hits: [],
+    get highlighted() {
+      var safe = this.escapeHtml(this.comment);
+      this.hits.forEach(function (word) {
+        var escaped = this.escapeHtml(word);
+        safe = safe.split(escaped).join('<mark>' + escaped + '</mark>');
+      }, this);
+      return safe;
+    },
+    escapeHtml: function (text) {
+      return String(text || '').replace(/[&<>"']/g, function (ch) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+      });
+    },
+    async submit() {
+      if (this.rating === 0 || this.submitting) return;
+      this.submitting = true;
+      this.success = '';
+      this.error = '';
+      this.hits = [];
+      try {
+        var response = await fetch('/api/itineraries/' + this.itineraryId + '/feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            rating: this.rating,
+            tags: this.selected,
+            comment: this.comment
+          })
+        });
+        var data = await response.json().catch(function () { return null; });
+        if (!response.ok) {
+          this.error = (data && data.message) || '提交失败，请稍后重试';
+          var details = (data && data.details) || [];
+          var commentError = details.find(function (d) { return d.field === 'comment'; });
+          if (commentError && commentError.reason && commentError.reason.indexOf('敏感词') !== -1) {
+            var parts = commentError.reason.split('：');
+            this.hits = parts.length > 1 ? parts[1].split('、').filter(Boolean) : [];
+          }
+          return;
+        }
+        this.success = data.data && data.data.updated
+          ? '已更新你在 24 小时内提交的反馈。'
+          : '反馈已提交，感谢你的评价！';
+        this.comment = '';
+        this.selected = [];
+        this.rating = 0;
+      } catch (err) {
+        this.error = '网络异常，请稍后重试。';
+      } finally {
+        this.submitting = false;
+      }
+    }
+  };
+}
+</script>
+{% endblock %}
