@@ -113,6 +113,13 @@
         })();
       </script>
       {% endif %}
+      {% if not read_only %}
+      <section class="side-card">
+        <h2>评价本次行程</h2>
+        <p class="muted">评分与标签会连同策略版本一起保存，用于推荐策略迭代（UC-07）。</p>
+        <a class="btn btn-ghost" href="/itineraries/{{ itinerary.id }}/feedback">填写反馈</a>
+      </section>
+      {% endif %}
       {% if itinerary.reasons %}
       <section class="side-card">
         <h2>推荐理由</h2>
