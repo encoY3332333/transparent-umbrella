@@ -7,7 +7,6 @@ HTMX 的局部刷新也走 `/api/**` 或本模块的片段路由，前端不再�
 from __future__ import annotations
 
 from datetime import date, timedelta
-from itertools import pairwise
 from typing import Any
 
 from fastapi import APIRouter, Request
@@ -189,16 +188,25 @@ def _map_context(
                 "crowd_high": (item["crowd_index"] or 0) >= 80,
             }
         )
-    segments = [
-        {
-            "x1": a["x"],
-            "y1": a["y"],
-            "x2": b["x"],
-            "y2": b["y"],
-            "minutes": b["travel_minutes"],
-        }
-        for a, b in pairwise(points)
-    ]
+    segments: list[dict[str, Any]] = []
+    for index in range(1, len(points)):
+        previous, current = points[index - 1], points[index]
+        # 跨天不连线：地图上每天一条独立路线，避免把 Day 1 最后一个点
+        # 连到 Day 2 第一个点，演示时看起来像一天走完。
+        if previous["day_no"] != current["day_no"]:
+            continue
+        segments.append(
+            {
+                "day_no": current["day_no"],
+                "from_index": index - 1,
+                "to_index": index,
+                "x1": previous["x"],
+                "y1": previous["y"],
+                "x2": current["x"],
+                "y2": current["y"],
+                "minutes": current["travel_minutes"],
+            }
+        )
     return points, segments, True
 
 

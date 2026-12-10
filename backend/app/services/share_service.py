@@ -9,8 +9,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
 from app.core.config import Settings
+from app.core.errors import BusinessError, ErrorCode
 from app.core.security import sign_share_token, verify_share_token
+from app.models.itinerary import Itinerary
+from app.models.tourist import Tourist
+
+MAX_SAVED_ITINERARIES = 50
 
 
 @dataclass(frozen=True)
@@ -43,3 +51,33 @@ class ShareService:
 
     def resolve(self, token: str, *, now: datetime | None = None) -> int:
         return verify_share_token(token, self._settings, now=now)
+
+    def save(
+        self,
+        session: Session,
+        itinerary: Itinerary,
+        tourist: Tourist,
+        *,
+        name: str | None = None,
+    ) -> Itinerary:
+        """认领/改名/上限检查与提交都在 service 层完成（SDD 7.2）。"""
+        if itinerary.tourist_id is not None and itinerary.tourist_id != tourist.id:
+            raise BusinessError(ErrorCode.FORBIDDEN, message="无权保存他人的行程")
+
+        if itinerary.tourist_id != tourist.id:
+            saved = session.scalar(
+                select(func.count())
+                .select_from(Itinerary)
+                .where(Itinerary.tourist_id == tourist.id)
+            )
+            if int(saved or 0) >= MAX_SAVED_ITINERARIES:
+                raise BusinessError(
+                    ErrorCode.CONFLICT,
+                    message=f"最多保存 {MAX_SAVED_ITINERARIES} 份行程，请先删除最早的一份",
+                )
+
+        itinerary.tourist_id = tourist.id
+        if name:
+            itinerary.title = name
+        session.commit()
+        return itinerary
