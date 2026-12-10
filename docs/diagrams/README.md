@@ -62,6 +62,7 @@ python scripts/render-diagrams.py
 | `ui-flow.puml` | 界面跳转关系图 | 第 5 章 图 14 | `png/ui-flow.png` | ✅ 已渲染并嵌入 |
 | `class-engine.puml` | 类图：排程引擎（代码符号级） | SDD 3.4 | `png/class-engine.png` | ✅ 已渲染并嵌入 |
 | `seq-plan-generate.puml` | 顺序图：生成编排运行时链 | SDD 3.3 | `png/seq-plan-generate.png` | ✅ 已渲染并嵌入 |
+| `er.puml` | 实体关系图（由模型/迁移生成） | SDD 5.2 | `png/er.png` | ✅ 已渲染并嵌入 |
 | `state-activity.puml` | 状态图：活动锁定态（补充） | 未固定引用 | — | 备用 |
 | `state-adjust.puml` | 状态图：调整事务（补充） | 3.5、ADR-005 | — | 备用 |
 

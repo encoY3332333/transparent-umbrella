@@ -35,6 +35,7 @@ MAP = {
     "seq-uc08-poi-admin.puml": "seq-uc08.png",
     "seq-uc09-strategy.puml": "seq-uc09.png",
     "class-analysis.puml": "class-analysis.png",
+    "er.puml": "er.png",
     # SDD 第 3 章（Issue #51）：引擎类图 + 生成编排时序
     "class-engine.puml": "class-engine.png",
     "seq-plan-generate.puml": "seq-plan-generate.png",
