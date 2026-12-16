@@ -22,6 +22,7 @@ from app.core.errors import BusinessError, ErrorCode
 from app.core.security import TokenError
 from app.models.itinerary import Itinerary
 from app.schemas.condition import ConditionValidationOut, TravelConditionIn
+from app.schemas.feedback import ALLOWED_TAGS
 from app.schemas.itinerary import ItineraryOut, hhmm
 from app.services.condition_service import validate_condition
 from app.services.poi_repository import PoiRepository
@@ -394,6 +395,38 @@ def itinerary_detail(request: Request, itinerary_id: int, session: DbDep) -> HTM
         request,
         "itinerary/detail.html",
         _context(request, **context),
+    )
+
+
+@router.get("/itineraries/{itinerary_id}/feedback", response_class=HTMLResponse)
+def itinerary_feedback_form(
+    request: Request,
+    itinerary_id: int,
+    session: DbDep,
+    tourist: OptionalTouristDep,
+) -> HTMLResponse:
+    """行程反馈页（UC-07 / Issue #11）：星级 + 标签 + 文字，提交走 POST API。
+
+    页面本身可匿名打开（便于从分享页进入），真正提交时由 API 要求登录。
+    """
+    templates: Jinja2Templates = request.app.state.templates
+    rows = _load(session, [itinerary_id])
+    if not rows:
+        return templates.TemplateResponse(
+            request,
+            "itinerary/not_found.html",
+            _context(request, message="行程不存在或已被删除"),
+            status_code=404,
+        )
+    return templates.TemplateResponse(
+        request,
+        "feedback/form.html",
+        _context(
+            request,
+            itinerary=rows[0],
+            tags=list(ALLOWED_TAGS),
+            tourist=tourist,
+        ),
     )
 
 
