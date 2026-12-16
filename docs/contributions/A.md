@@ -1,16 +1,16 @@
-# 个人工程贡献说明书 — A
+# 个人工程贡献说明书 — A（2024A）
 
-> **状态：初稿，待本人核对后定稿**。数据截至 2026-11-12，标注 `【待补】` 的字段由本人填写。
+> **状态：本人已核对定稿**。数据截至 **2026-12-13**，全部按 GitHub API 实测，标注了查询口径。
 > 这份文件的用途是被核查，不是自述——每一条都要能在 GitHub 上点到。
 
 | 项目 | 内容 |
 |---|---|
 | 姓名 | A（2024A） |
-| 小组 | 第 1 组 |
-| 角色 | 组长 / 仓库所有者 / 需求与文档负责人 |
+| 小组 | 第六组 |
+| 角色 | 组长 / 仓库所有者 / 需求与文档负责人 / 评审人 |
 | GitHub | [`encoY3332333`](https://github.com/encoY3332333) |
 | 仓库 | https://github.com/encoY3332333/transparent-umbrella |
-| 撰写周期 | 2026-10-27 — 2026-11-12（第 1 阶段） |
+| 撰写周期 | 2026-10-27 — 2026-12-13（第 1、2 阶段） |
 
 ---
 
@@ -18,65 +18,166 @@
 
 ### 1.1 我负责的 Issue
 
-| Issue | 标题 | 预估 | 实际 | 状态 | PR |
-|---|---|---|---|---|---|
-| #2 | 游客登录与偏好建档 | 6h | 【待补】 | Open | 待提 |
-| #7 | 可行性校验与预算降本迭代 | 8h | 【待补】 | Open | 待提 |
-| #8 | 行程结果页（时间轴 + 地图 + 预算） | 5h | 【待补】 | Open | 待提 |
-| #11 | 规划反馈 | 4h | 【待补】 | Open | 待提 |
-| #12 | POI 与活动数据维护 | 6h | 【待补】 | Open | #37（待评审） |
+| Issue | 标题 | 状态 | PR |
+|---|---|---|---|
+| #2 | 游客登录与偏好建档 | **Closed** | [#53](https://github.com/encoY3332333/transparent-umbrella/pull/53) |
+| #12 | POI 与活动数据维护 | **Closed** | [#37](https://github.com/encoY3332333/transparent-umbrella/pull/37) |
+| #41 | 补排程引擎纯函数单元测试 | **Closed** | [#44](https://github.com/encoY3332333/transparent-umbrella/pull/44) |
+| #42 | 补齐 main 分支保护配置证据截图 | **Closed** | [#40](https://github.com/encoY3332333/transparent-umbrella/pull/40)（证据入库，手工关闭） |
+| #43 | CONTRIBUTING 补 PR 合并顺序与 rebase 纪律 | **Closed** | [#45](https://github.com/encoY3332333/transparent-umbrella/pull/45) |
+| #51 | 软件设计规格说明书 V1.0 | **Closed** | [#54](https://github.com/encoY3332333/transparent-umbrella/pull/54)（#55/#57 由 B、C 补 3/4 与 5/7/8 章后合并） |
+| #52 | 第 2 次项目进展报告 | **Closed** | [#58](https://github.com/encoY3332333/transparent-umbrella/pull/58) |
+| #11 | 规划反馈 | Open（代码完成） | [#69](https://github.com/encoY3332333/transparent-umbrella/pull/69)，CI 全绿，待他人 Approve |
 
-**完成度自评**：0/5 个 Issue 关闭。第 1 阶段我的工作集中在**文档与协作基建**，代码类 Issue 从第 2 阶段开始。
+**完成度自评**：**7/8 已关闭**，全仓库 20 个 Closed Issue 中我关闭 7 个。#11 的模型/服务/接口/页面/12 个测试已完成并推送，合并即关闭。
+说明：原表里的 #7（可行性校验与预算降本）实际由 B 承接（#27 / #60），不计入我的完成数——宁可少算，不冒领。
 
 ### 1.2 我实际做了什么
 
-**需求基线（第 1 阶段主要产出）**
+**需求基线（第 1 阶段）**
 
-- 组织需求获取：定问卷结构（N=32 有效样本）、访谈提纲 18 问，产出 `docs/guides/附件4_需求获取问卷与用户访谈提纲.docx`
-- 撰写并冻结 SRS V1.0：5 章 + 2 附录，9 个功能需求、9 个用例、24 条业务规则、21 张数据表，14 张 UML 图已嵌入
-- 建立需求→用例→Issue 三级追溯矩阵（SRS 3.6），保证每条需求都能落到具体 Issue
+- 组织需求获取：问卷结构（N=32 有效样本）、访谈提纲 18 问，产出 `docs/guides/附件4_需求获取问卷与用户访谈提纲.docx`
+- 撰写并冻结 SRS V1.0：5 章 + 2 附录，9 个功能需求、9 个用例、24 条业务规则、21 张数据表，14 张 UML 图
+- 建立需求→用例→Issue 三级追溯矩阵（SRS 3.6）
 
 **架构与决策**
 
 - `docs/architecture.md`：5 层分层、两条主链路数据流、8 张核心表、降级策略表
 - `docs/api.md`：9 个用例的接口契约、统一响应体、39 个错误码
-- `docs/adr/`：7 份 ADR。其中 ADR-007 记录技术栈由 Spring Boot + Vue 3 切换为纯 Python 的完整权衡（代价是重写架构文档与 14 个 Issue 的技术备注）
+- `docs/adr/` 7 份，其中 ADR-007 记录技术栈由 Spring Boot + Vue 3 切换为纯 Python 的完整权衡
 
-**协作基建（这部分决定了后两个人能不能并行开工）**
+**协作基建**
 
 - `CONTRIBUTING.md` 9 章：分支命名、Commit 规范、评审规则、6 条硬性约束
-- `.github/` 下的 Issue 模板、PR 模板、CODEOWNERS、四段式 CI（`backend` / `templates` / `lint-repo` / `ci-summary`）
-- 把 14 个 Issue 拆到 2–8 小时粒度并指派（A 5 / B 5 / C 4），配套 `附件5_需求清单与Issue拆分表.xlsx` 的五张工作表
-- 主持 2 次组会并整理纪要（`docs/meetings/archives/`），撰写第 1 次进展报告
+- `.github/`：Issue 模板、PR 模板、CODEOWNERS、四段式 CI（backend / templates / lint-repo / ci-summary）
+- ruleset `protect-main`：1 个他人 Approve + 必需检查 + 线程解决 + 禁强推
+- 14 个 Issue 拆到 2–8 小时粒度并指派，配套 `附件5_需求清单与Issue拆分表.xlsx`
+
+**代码（第 2 阶段主要投入）**
+
+- #48：出行条件校验 schema / service / API / 页面（rebase 后替代 #29，业务归属 C 的 #3），12 个测试
+- #53：UC-01 验证码登录与偏好建档——tourist 模型、认证 API、依赖注入、偏好页，27 个测试
+- #60：`budget_breakdown` 与 `budget_summary` 四类口径同源（#56 遗留问题闭环）
+- #44：排程引擎纯函数单元测试 10 个（cost_ratio / crowd / weights 边界）
+- #69：规划反馈全栈——模型、schema、service（敏感词/版本快照/24h 覆盖）、API、Alpine 反馈页，12 个测试
+
+**文档统稿**
+
+- SDD：骨架 + 第 1/2/6 章 + 追踪矩阵（#54），并统稿合稿、导出 docx 作为第 2 次报告附件
+- 两期进展报告：第 1 次（#37）、第 2 次（#58），逐条闭环老师第 1 次批阅的 5 条意见
+- 三份个人贡献说明书体系（#39）与演示账号清单评审（#67）
 
 ### 1.3 数据自查（GitHub 可核对）
 
-| 指标 | 我的数字 | 下限 |
-|---|---|---|
-| 有效 Commit | **1**（initial commit） | 8 |
-| 合并的 PR | **0** | 4 |
-| Closed Issue | **0** | 4 |
-| 对他人 PR 的评审 | **0** | 6 |
-| 有效测试用例 | 0 | 5 |
+| 指标 | 我的数字 | 课程下限 | 口径 |
+|---|---:|---:|---|
+| 有效 Commit | **11**（squash 合并提交） | 8 | `gh pr list --author encoY3332333 --state merged` |
+| 合并的 PR | **11**（#37 #38 #39 #40 #44 #45 #48 #53 #54 #58 #60） | 4 | 同上 |
+| Closed Issue | **7**（#2 #12 #41 #42 #43 #51 #52） | 4 | `gh issue list --assignee encoY3332333 --state closed` |
+| 对他人 PR 的评审 | **16 个 PR / 21 条行内评论** | 6 | reviewed-by 查询 + pulls/comments |
+| 有效测试用例 | **49**（#44 10 + #53 27 + #69 12）；合并后 main 全量 **341** | 5 | 按新增 `def test_` 计 |
 
 ### 1.4 差距与原因（不藏）
 
-1. **文档改动不是我用本人账号提的**。第 1 阶段的文档修订都走 B 的账号开 PR 合入，我的账号只有一次初始化提交。这是流程设计失误：当时图快，没有坚持「谁的产出谁提 PR」。整改：第 1 阶段收尾用本人账号补 3 个文档 PR（报告定稿、仓库现状同步、评审机制），第 2 阶段每个 Issue 一个 PR。
-2. **分支保护曾长期未开，已于 2026-11-12 补上**。仓库所有者是我，前 12 个 PR 都是在保护开启前自评自合合并的；现 ruleset `protect-main` 已生效（截图见 `docs/evidence/`），此后任何 PR 都需 1 个他人 Approve + CI 通过。
-3. **Issue 关闭数为 0**。因为代码类 Issue 尚未开工，属于阶段性问题，不是数据造假——报告里已如实写明。
+1. **第 1 阶段文档没走本人账号**：当时图快用 B 的账号开 PR，我的账号只有 initial commit。整改已落地——#37–#40 四个文档 PR 均由本人提交，此后每个 Issue 一个 PR。
+2. **保护开启前有 12 个 PR 自评自合**（2026-11-12 前）。ruleset 生效后零自合，本阶段所有合并均有他人 Approve 记录。
+3. **会议纪要只有 2 次**（第 1 次立项会、第 2 次需求评审会），课程要求 ≥4 次。这是当前 B6 协作项最大风险，第 3/4 次须真实开会后补，不能预制。
+4. **评审深度不均**：21 条行内评论集中在 #53/#61/#62/#66/#67，早期 PR 多为审批式通过（只点 Approve、不留行内意见），这部分含金量不足，如实说明。
+5. **本文件曾长期停在 11-12 的旧数据**（写「合并 PR 0」），比实际严重低估，本轮按 API 实测重写。
 
 ## 二、典型片段：一次真实的权衡
 
-ADR-007（技术栈切换）是本阶段代价最大的一次决策：
-Java + Vue 的方案在架构文档和 14 个 Issue 里已经写死了技术备注，切换意味着这些全部重写。
-判断依据是三个人的语言基础 + CI 维护成本：两套运行时 = 两套缓存、两套安全更新、两倍 CI 时间。
-最终选 Python（FastAPI + Jinja2 + HTMX），CI 从 4 分钟降到 1 分 40 秒，本地环境从「JDK + Maven + Node + MySQL」降到「Python + SQLite」。
-代价是返工约 6 小时（文档重写 4h + Issue 备注 2h）。这件事记在 ADR 里，包括被否决的三个方案。
+ADR-007（技术栈切换）是本项目代价最大的一次决策：Java + Vue 3 的方案已在架构文档和 14 个 Issue 里写死技术备注，切换意味着全部重写。
 
-## 三、下一步（第 2 阶段）
+判断依据是三个人的语言基础 + CI 维护成本：两套运行时 = 两套缓存、两套安全更新、两倍 CI 时间。最终选 Python（FastAPI + Jinja2 + HTMX），CI 从 4 分钟降到 1 分 40 秒，本地环境从「JDK + Maven + Node + MySQL」降到「Python + SQLite」。代价是返工约 6 小时（文档重写 4h + Issue 备注 2h），被否决的三个方案一并记在 ADR 里。
+
+## 三、代码贡献
+
+### 3.1 已合并 PR
+
+| PR | 分支 | 内容 | 规模 | 合并日期 |
+|---|---|---|---|---|
+| #37 | `docs/report-final` | 第 1 次进展报告定稿、附件与仓库地址校正 | +19/−14 | 11-16 |
+| #38 | `docs/repo-sync` | README、考核自查表、发布说明同步现状 | +494/−671 | 11-16 |
+| #39 | `docs/process-review` | 交叉评审机制 + 三份个人贡献说明书 | +519/−10 | 11-16 |
+| #40 | `docs/evidence-branch-protection` | main 分支保护配置截图 | +18/−0 | 11-16 |
+| #44 | `test/scorer-unit` | 排程引擎纯函数单测 10 个 | +93/−0 | 11-16 |
+| #45 | `docs/contributing-merge-order` | CONTRIBUTING 补合并顺序与 rebase 纪律 | +2/−0 | 11-16 |
+| #48 | `feature/3-travel-condition-v2` | 条件校验 API（rebase 后替代 #29） | +715/−8 | 11-16 |
+| #53 | `feature/2-auth-profile` | UC-01 登录与偏好建档，27 个测试 | +1335/−232 | 12-03 |
+| #54 | `docs/sdd-1-2-6` | SDD 骨架 + 第 1/2/6 章 + 追踪矩阵 | +854/−0 | 12-10 |
+| #58 | `docs/report-2` | 第 2 次进展报告 + SDD docx 附件 | +118/−2 | 12-10 |
+| #60 | `fix/budget-breakdown-consistency` | 预算四类口径同源（#56 遗留） | +7/−2 | 12-10 |
+
+### 3.2 主要模块
+
+- `backend/app/api/auth.py`、`backend/app/services/auth_service.py`（#53）
+- `backend/app/models/tourist.py`、`backend/app/schemas/tourist.py`（#53）
+- `backend/app/api/feedback.py`、`services/feedback_service.py`、`models/feedback.py`、`schemas/feedback.py`（#69）
+- `backend/app/templates/feedback/form.html`（#69）
+- `backend/app/schemas/condition.py`、`services/condition_service.py`（#48）
+- `docs/sdd/01-overview.md`、`02-requirements.md`、`06-data-design.md`
+- `docs/api.md`、`docs/architecture.md`、`docs/adr/`、`CONTRIBUTING.md`
+
+### 3.3 验证结果
+
+- #53 分支：`pytest` 全绿，新增 27 个认证/偏好测试；PR CI 五项通过
+- #69 分支：`pytest` **341 passed**，`ruff check` 与 `ruff format --check` 均干净；PR CI（Backend / Templates / Repo Conventions / CI Summary）全绿
+- main 当前：**329 passed**，#69 合并后 341；覆盖率门禁随 #33 生效（engine/services ≥60%）
+- 三次全量回归均无既有用例回归，新增代码未降低覆盖率门禁
+
+## 四、评审贡献
+
+| PR | 作者 | 我的关注点 |
+|---|---|---|
+| #29 / #30 / #31 | C | 分支基底、调整页交互边界 |
+| #32 / #33 | B | 引擎权重与覆盖率门禁 |
+| #46 / #49 | B | 任务闭环与文档一致性 |
+| #54 / #55 / #56 / #57 | B、C | SDD 章节与代码一致性、`from_context` 接线返工 |
+| #61 | C | Leaflet 本地化、结果页降级路径 |
+| #62 | C | 分享 token 安全（不泄露游客字段）、ICS 导出 |
+| #66 | C | 保存事务下沉是否符合 SDD 7.2 分层 |
+| #67 | C | 演示账号/数据与 `pois.json`、TTL 默认值逐条核对 |
+
+- 覆盖 **16 个 PR、21 条行内评论**（下限 6 个 PR）。
+- 典型返工：#56 的 `from_context` 未接线，我要求补测试后重提；#62 分享接口最初返回游客字段，要求改独立 `ShareItineraryOut`。
+
+## 五、测试与缺陷
+
+- 直接新增测试 **49 个**：#44 引擎纯函数 10 个、#53 登录与偏好 27 个、#69 反馈 12 个。
+- 缺陷闭环：#56（预算四类口径不一致）→ #60 修复；#55 分支命名触发规则门禁 → 推动 CONTRIBUTING 补合并顺序（#45）。
+- 已知不足：反馈特性的敏感词表为演示子集（8 词），未接内容审核网关，已在 PR 描述中标注为「演示口径」，未冒充分完成。
+
+## 六、协作与文档贡献
+
+- 主持第 1、2 次组会并整理纪要；建立 `docs/meetings/` 归档约定（md + docx 双份）
+- 建立 PR 模板四段式（变更/验证/风险/关联）与「先评审后合并」纪律，12-10 合并波按依赖顺序一次合入 12 个 PR
+- 统稿第 2 次报告并导出 SDD docx，把老师第 1 次批阅的 5 条意见做成闭环表
+- 维护 `docs/reports/README.md`、`docs/assessment-checklist.md` 两份口径文档
+
+## 七、自评与反思
+
+### 7.1 自评依据
+
+- Issue 关闭 7/8、merged PR 11、评审 16 个 PR，均高于课程下限
+- 第 2 阶段承担了 3 个功能 Issue（#2/#11/#60）与 SDD/报告统稿，是合并波的组织者
+
+### 7.2 不足
+
+1. 第 3/4 次会议纪要缺失，是 B6 唯一硬缺口
+2. 第 1 阶段把文档 PR 交给他人账号，流程失误，已整改但记录仍在
+3. 评审偏「审批式」，行内意见集中在少数 PR
+4. 个人贡献文档更新滞后，靠本轮补写
+
+### 7.3 下一步
 
 | 时间 | 事情 |
 |---|---|
-| 11-12 当天 | 开分支保护并截图；提 3 个文档 PR（#37–#39） |
-| 11-13 — 11-15 | 评审 B 的 #32/#33，各 3 条行内评论 |
-| 11-16 起 | 认领 #8（服务端渲染骨架）并单独开 PR，把 commit 数补到 ≥8 |
+| 12-14 | 催 #69 评审并合并；本文件提 PR |
+| 12-15 | 主持第 3 次会议（Sprint 计划），补齐纪要 |
+| 12-16 | 重算 assessment-checklist，答辩演练第 1 轮 |
+| 答辩前 | 第 4 次验收会纪要入库，主链路演示脚本定稿 |
+
+## 八、真实性声明
+
+本文件所有数字均可用 GitHub 公开数据复核：PR 列表、Issue 关闭记录、评审评论、main 提交历史。未完成项（#11 待合并、第 3/4 次会议纪要）已如实标注，不以「进行中」冒充「已完成」。
