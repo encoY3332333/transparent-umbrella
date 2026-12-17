@@ -50,7 +50,8 @@
         <button type="button" class="view-tab" :class="{ 'is-active': view === 'timeline' }"
                 @click="view = 'timeline'" data-view="timeline">时间轴</button>
         <button type="button" class="view-tab" :class="{ 'is-active': view === 'map' }"
-                @click="view = 'map'" data-view="map">地图</button>
+                @click="view = 'map'; setTimeout(() => window.dispatchEvent(new Event('itinerary-map-show')), 0)"
+                data-view="map">地图</button>
       </div>
 
       <div x-show="view === 'timeline'" x-transition.opacity>

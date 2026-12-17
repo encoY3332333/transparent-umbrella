@@ -800,7 +800,7 @@ code {
 .free-slot { margin: 0; padding: 8px 0; font-size: 13px; }
 
 .map-canvas { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
-.map-canvas svg { display: block; width: 100%; height: auto; background: #f8fafc; border-radius: 8px; }
+.map-canvas > svg { display: block; width: 100%; height: auto; background: #f8fafc; border-radius: 8px; }
 .map-route { stroke: #94a3b8; stroke-width: .7; stroke-dasharray: 2 1.5; }
 .map-pin circle { fill: var(--brand); stroke: #fff; stroke-width: .8; }
 .map-pin.is-crowded circle { fill: #e11d48; }
