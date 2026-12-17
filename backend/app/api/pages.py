@@ -329,10 +329,15 @@ def new_itinerary(request: Request) -> HTMLResponse:
     结果替换进 `#plan-result`，不整页刷新——用户填的条件不会被冲掉。
     """
     templates: Jinja2Templates = request.app.state.templates
+    start = date.today() + timedelta(days=7)
     return templates.TemplateResponse(
         request,
         "itineraries/new.html",
-        _context(request),
+        _context(
+            request,
+            default_start=start.isoformat(),
+            default_end=(start + timedelta(days=3)).isoformat(),
+        ),
     )
 
 

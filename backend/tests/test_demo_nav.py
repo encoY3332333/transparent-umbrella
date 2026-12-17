@@ -28,3 +28,9 @@ def test_login_page_renders_demo_login_in_non_prod(client: TestClient) -> None:
     assert "13800138000" in body
     assert "演示一键登录" in body
     assert 'href="/itineraries/new"' in body
+
+
+def test_generation_form_accepts_default_budget(client: TestClient) -> None:
+    body = client.get("/itineraries/new").text
+
+    assert 'name="budget" value="6000" min="500" step="1"' in body
