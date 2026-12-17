@@ -137,8 +137,9 @@ def _in_busy_window(start: int, end: int) -> bool:
 def weather_for(weather_by_day: Mapping[date | None, str], day: date) -> str | None:
     """取某天天气：先精确匹配，再退到 `None` 键的默认值。
 
-    两者都没有返回 `None`。此时 BR-08 **不放行**户外——理由见 `_plan_one_day`
-    对 `weather is None` 的处理：宁可少排，也不能拿「不知道天气」当晴天用。
+    两者都没有时返回 `None`，表示数据源降级、天气未知。未知天气按中性值处理，
+    不禁止户外，但会在推荐理由里提示“未做天气校验”；只有明确的暴雨/大风/高温
+    才触发 BR-08 禁排户外。
     """
     if day in weather_by_day:
         return weather_by_day[day]
@@ -188,12 +189,15 @@ class Packer:
         weather_by_day: Mapping[date | None, str],
         travel_minutes: Mapping[tuple[int, int], int] | None = None,
         day_start: time = time(9, 0),
+        party_size: int | None = None,
     ) -> PlanResult:
         """生成一套方案。
 
         `weather_by_day` 支持用 `None` 作为「其余各天的默认天气」。
-        没有默认值又查不到某天的天气时，BR-08 不会因为「不知道天气」而放行户外——
-        见 `weather_for()`。
+        查不到天气时按中性值处理并保留户外候选，理由会提示未做天气校验；只有明确
+        的恶劣天气才按 BR-08 禁排户外。
+        `party_size` 会按人数和人均预算调整每日排点节奏（多人/预算紧时每天 2 个点），
+        避免把“便宜”直接等同于“塞满”。
         """
         if days < 1:
             raise ValueError("days 必须 >= 1")
@@ -201,6 +205,13 @@ class Packer:
         matrix = travel_minutes or {}
         remaining = list(candidates)
         day_plans: list[DayPlan] = []
+        max_activities: int | None = None
+        if party_size is not None:
+            per_person_day = tourist.budget / max(1, party_size) / max(1, days)
+            # 多人出行需要集合/排队缓冲；预算紧张时也要留出自由活动与省钱空间。
+            # 只影响每日排点数量，不改变硬约束（时长、开放时间、天气）本身。
+            if party_size >= 3 or per_person_day < 400:
+                max_activities = 2
 
         for offset in range(days):
             current_day = start_date + timedelta(days=offset)
@@ -212,6 +223,7 @@ class Packer:
                 weather=weather,
                 matrix=matrix,
                 day_start=day_start,
+                max_activities=max_activities,
             )
             day_plans.append(plan)
             # 已排入的 POI 从池子里移除，避免同一次行程内重复安排
@@ -237,6 +249,7 @@ class Packer:
         weather: str | None,
         matrix: Mapping[tuple[int, int], int],
         day_start: time,
+        max_activities: int | None = None,
     ) -> DayPlan:
         plan = DayPlan(day=day)
         cursor = _minutes(day_start)
@@ -245,7 +258,9 @@ class Packer:
         walking_since_rest = 0
         pool = list(candidates)
 
-        while cursor < day_limit:
+        while cursor < day_limit and (
+            max_activities is None or len(plan.activities) < max_activities
+        ):
             cursor = self._skip_meal(cursor)
             if cursor >= day_limit:
                 break
@@ -345,10 +360,11 @@ class Packer:
         """
         poi = cand.poi
 
-        # BR-08：恶劣天气禁排户外。
-        # 天气未知（None）时同样禁排户外——天气预报拿不到是数据源降级，
-        # 不能当作晴天处理，否则「查不到天气」的城市会被排进一整天的户外行程。
-        if is_outdoor(poi) and (weather is None or is_weather_hostile(weather)):
+        # BR-08：暴雨/大风/高温禁排户外。
+        # 天气未知（None）是数据源降级，不等于恶劣天气：保留户外候选，
+        # 由评分给予中性值；行程理由会标注「未做天气校验」，避免整城只剩
+        # 极少数室内点、四天行程被空成一天一个景点。
+        if is_outdoor(poi) and weather is not None and is_weather_hostile(weather):
             return None
 
         travel = self._travel_minutes(matrix, prev, poi)
@@ -457,7 +473,9 @@ def build_reasons(
         reasons.append(f"{names} 天气不适宜户外，已全部改排室内景点（依据：天气预报 BR-08）")
     if unknown_days:
         names = "、".join(d.day.strftime("%m-%d") for d in unknown_days)
-        reasons.append(f"{names} 未取到天气预报，按保守口径只排室内景点（依据：BR-08 降级策略）")
+        reasons.append(
+            f"{names} 未取到天气预报，户外行程未做天气校验；出发前请确认天气（依据：BR-08 降级策略）"
+        )
 
     busy = [a for d in plans for a in d.activities if a.crowd_shifted]
     if busy:

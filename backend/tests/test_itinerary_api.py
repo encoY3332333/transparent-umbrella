@@ -173,6 +173,8 @@ class TestGenerateJson:
         assert set(plan["budgetBreakdown"]) == {"ticket", "meal", "hotel", "transit"}
         assert plan["budgetBreakdown"]["ticket"] == 120.0
         assert plan["budgetBreakdown"] == plan["budgetSummary"]["breakdown"]
+        # 用户看到的 totalCost 必须是四类合计，不能只等于门票。
+        assert plan["totalCost"] == plan["budgetSummary"]["total"]
         assert plan["reasons"][0]["basis"] == "BR-23"
 
         activity = plan["days"][0]["activities"][0]

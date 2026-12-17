@@ -230,6 +230,7 @@ class _PlanRequestFallback:
     tourist: _TouristFallback
     weather_by_day: Mapping[date | None, str]
     travel_minutes: Mapping[tuple[int, int], int] | None = None
+    party_size: int | None = None
 
 
 def _build_request(requirement: Requirement, context: PlanContext) -> Any:
@@ -268,6 +269,8 @@ def _build_request(requirement: Requirement, context: PlanContext) -> Any:
         # 空 dict 与 None 在 `#6` 里等价（都当「没有路网数据」），
         # 但传 None 更明确，避免被误判成「有矩阵只是全 0」。
         travel_minutes=context.travel_matrix or None,
+        # 人数决定每天节奏；`None` 保留旧调用方的行为（测试替身不强制传）。
+        party_size=requirement.party_size,
     )
 
 

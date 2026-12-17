@@ -162,7 +162,9 @@ def _to_out(itinerary: Itinerary, conflicts: list[Conflict]) -> ItineraryOut:
         day_count=itinerary.days,
         party_size=itinerary.party_size,
         budget=round(itinerary.budget, 2),
-        total_cost=round(itinerary.total_cost, 2),
+        # `totalCost` 是用户看到的“总花费”，必须包含住宿/餐饮/交通/门票四类；
+        # `itinerary.total_cost` 是排程引擎落库时的门票合计，仅作历史字段保留。
+        total_cost=round(budget_view[0].total, 2),
         total_minutes=itinerary.total_minutes,
         # 旧字段保留（前端 `plan_result.html` 仍读 `.ticket`），但口径改为与
         # `budget_summary.breakdown` 同源的四类，避免两套算法给出不同数字。

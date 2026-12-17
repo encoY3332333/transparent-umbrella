@@ -124,6 +124,8 @@ class PlanRequest:
     tourist: TouristProfile
     weather_by_day: Mapping[date | None, str]
     travel_minutes: Mapping[tuple[int, int], int] | None = None
+    # 由编排层传入；人数/预算会影响每天的节奏（多人或预算紧时少排一个点）。
+    party_size: int | None = None
 
 
 class StrategyEngine:
@@ -186,6 +188,7 @@ class StrategyEngine:
             tourist=request.tourist,
             weather_by_day=request.weather_by_day,
             travel_minutes=request.travel_minutes,
+            party_size=request.party_size,
         )
 
     def _dedupe(
