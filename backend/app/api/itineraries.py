@@ -253,6 +253,11 @@ def generate_itinerary(
 ) -> ApiResponse[GenerateResponse]:
     requirement = _requirement(payload)
     context = _context(payload, requirement, session)
+    # `_context` 会读取策略参数；SQLAlchemy 的 autobegin 会让 session 处于事务中，
+    # 而 PlanService.generate 自己用 `with session.begin()` 开写事务。两者不能嵌套，
+    # 这里先结束只读事务（上下文中只有纯 dataclass，不依赖 ORM 对象）。
+    if session.in_transaction():
+        session.rollback()
 
     result = service.generate(session, requirement, context=context)
     ids = [plan.itinerary.id for plan in result.plans]
@@ -340,6 +345,8 @@ async def generate_fragment(
         payload = GenerateRequest.model_validate(_form_to_payload(form))
         requirement = _requirement(payload)
         context = _context(payload, requirement, session)
+        if session.in_transaction():
+            session.rollback()
         result = service.generate(session, requirement, context=context)
     except ValidationError as exc:
         # 表单校验失败也要渲染成片段，否则用户看到的是一屏 JSON
