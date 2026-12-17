@@ -890,3 +890,5 @@ code {
 .login-field input { padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; }
 .login-code-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
 .login-code-row .login-field { margin-bottom: 12px; }
+
+.plan-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border); }
