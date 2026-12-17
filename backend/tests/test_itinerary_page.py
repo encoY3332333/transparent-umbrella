@@ -131,8 +131,13 @@ def test_detail_budget_has_four_categories(page_client: TestClient, db: Session)
 
 
 def test_detail_map_falls_back_without_poi_coordinates(
-    page_client: TestClient, db: Session
+    page_client: TestClient, db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # 显式模拟「POI 查不到坐标」：种子 JSON 现在能读到西安 POI 坐标，
+    # 不能再依赖数据源恰好为空来触发降级路径。
+    monkeypatch.setattr(
+        PoiRepository, "read_pois", lambda self, session, city: []
+    )
     itinerary = _seed(db)
     body = page_client.get(f"/itineraries/{itinerary.id}").text
 
