@@ -144,7 +144,9 @@ class BudgetIterator:
         steps: list[ReductionStep] = []
 
         iterations = 0
-        while iterations < self.max_iterations and summary.over_budget and not state.allow_over_budget:
+        while (
+            iterations < self.max_iterations and summary.over_budget and not state.allow_over_budget
+        ):
             step = self._next_reduction(state, calculator, budget)
             if step is None:
                 # 三类降本都做完了仍超支——没有更多可降空间，提前收敛。

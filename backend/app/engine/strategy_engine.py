@@ -95,7 +95,9 @@ def _premium_pool(candidates: Sequence[Candidate], must_visit: Sequence[int]) ->
     没有真实评分数据，价格只是“可消费体验”的代理；池子太小时回退全量，
     避免为了区分方案而让舒适方案无点可排。
     """
-    positive = sorted((c for c in candidates if c.poi.price > 0), key=lambda c: c.poi.price, reverse=True)
+    positive = sorted(
+        (c for c in candidates if c.poi.price > 0), key=lambda c: c.poi.price, reverse=True
+    )
     if not positive:
         return list(candidates)
     # 取最贵的前 8 个（至少覆盖 4 天 × 2 个点；城市付费点不足时回退）。
