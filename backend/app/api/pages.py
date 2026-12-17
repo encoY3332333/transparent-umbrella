@@ -233,6 +233,28 @@ def _detail_context(session: Any, itinerary_id: int) -> dict[str, Any]:
     }
 
 
+@router.get("/login", response_class=HTMLResponse)
+def login_page(
+    request: Request,
+    tourist: OptionalTouristDep,
+    next: str = "/itineraries/new",
+) -> HTMLResponse:
+    """演示登录页：复用已有 SMS 验证码接口，不新增认证逻辑。"""
+    templates: Jinja2Templates = request.app.state.templates
+    settings = request.app.state.settings
+    next_url = next if next.startswith("/") else "/itineraries/new"
+    return templates.TemplateResponse(
+        request,
+        "auth/login.html",
+        _context(
+            request,
+            tourist=tourist,
+            next_url=next_url,
+            debug_enabled=settings.app_env != "prod",
+        ),
+    )
+
+
 @router.get("/conditions/new", response_class=HTMLResponse)
 def condition_form(request: Request) -> HTMLResponse:
     """条件录入页：默认给一组可演示的西安 4 日条件。"""
