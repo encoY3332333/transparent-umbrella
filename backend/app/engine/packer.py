@@ -206,11 +206,12 @@ class Packer:
         remaining = list(candidates)
         day_plans: list[DayPlan] = []
         max_activities: int | None = None
+        family_mode = "亲子" in tourist.preference_tags
         if party_size is not None:
             per_person_day = tourist.budget / max(1, party_size) / max(1, days)
-            # 多人出行需要集合/排队缓冲；预算紧张时也要留出自由活动与省钱空间。
-            # 只影响每日排点数量，不改变硬约束（时长、开放时间、天气）本身。
-            if party_size >= 3 or per_person_day < 400:
+            # 多人出行需要集合/排队缓冲；预算紧张时也要留出自由活动与省钱空间；
+            # 亲子游按“每天最多 2 个点”控制强度，避免从早到晚赶路。
+            if family_mode or party_size >= 3 or per_person_day < 400:
                 max_activities = 2
 
         for offset in range(days):

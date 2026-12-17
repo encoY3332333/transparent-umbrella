@@ -187,11 +187,17 @@ class StrategyEngine:
             weights = (
                 self.base_weights if pert is None else self.base_weights.perturbed(pert[0], pert[1])
             )
+            if "亲子" in request.tourist.preference_tags:
+                # 亲子出行不是简单加一个标签：降低每天强度，并把偏好权重抬高，
+                # 让博物馆/亲子乐园等命中点更稳地进入方案。
+                weights = weights.perturbed("pref", 0.15)
             plan = self._run_once(scoped, request, weights=weights, must_visit=must_visit)
             reasons = list(plan.reasons)
             if request.tourist.preference_tags:
                 tags = "、".join(sorted(request.tourist.preference_tags))
                 reasons.append(f"已优先匹配偏好标签：{tags}")
+            if "亲子" in request.tourist.preference_tags:
+                reasons.append("亲子出行：每天最多 2 个活动，优先亲子标签点并留出休息时间")
             plan = PlanResult(
                 days=plan.days,
                 reasons=(f"【{label}】", *reasons),
