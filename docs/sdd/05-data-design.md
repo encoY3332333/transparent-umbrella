@@ -143,7 +143,7 @@ SRS 状态图写了六态。差异如下：
 | `PROPOSED` | ✅ | ✅ | `status` | `POST /api/itineraries/generate`（#4） | 生成即写入 |
 | `ADJUSTED` | ✅（常量已定义） | ✅ | `status` | 调整接口（UC-05 / #9） | 常量预留，推进逻辑随 #9 合入 |
 | `CONFIRMED` | ✅（常量已定义） | ✅ | `status` | 保存接口（UC-05 / #9） | 常量预留，推进逻辑随 #9 合入 |
-| `SUPERSEDED` | ❌ | ✅ | `version` + `status` | 方案重新生成时（#8） | **旧版本标记**，#8 引入 `version` 列后落库 |
+| `SUPERSEDED` | ❌ | ✅ | `version` + `status` | 方案重新生成时 | **旧版本标记，仍未落地**：#8（行程结果页）已合并，但未引入 `version` 列，模型与迁移均无此字段；属设计态，待后续 Issue |
 | `SHARED` | ❌ | ✅ | 分享令牌（HMAC） | `GET /api/share/{token}`（BR-17） | 不落 `status`，用签名令牌表达"分享态" |
 | `EXPIRED` | ❌ | ✅ | `status` 或计算属性 | 分享令牌过期 / 定时 | 令牌含过期时间，过期由校验判定，非落库状态 |
 

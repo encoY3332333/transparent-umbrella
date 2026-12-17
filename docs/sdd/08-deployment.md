@@ -22,18 +22,18 @@
 **`web` 服务实际启动命令**（`backend/Dockerfile` 的 `CMD`，逐字）：
 
 ```dockerfile
-CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2"]
+CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1"]
 ```
 
 - **迁移先行**：`alembic upgrade head && uvicorn ...`——`&&` 保证迁移失败就直接退出，不带半套 schema 起服务（否则错误会以 500 散落在业务里，难排查）。
-- **`--workers 2` 依据**：演示机通常 2 核，2 worker 让 GIL 下的 CPU 型排程能并行；再多会在 `python:3.11-slim` 单容器内争内存，收益递减。应用无状态（会话状态在 JWT Cookie + DB），worker 间不共享内存状态，可安全水平扩展。
+- **`--workers 1` 是硬约束，不是性能取舍**：验证码与登录失败计数存在 `services/auth_service.py` 的模块级字典里（进程内状态）。多 worker 时「worker A 发码、worker B 校验」会读到空表导致登录随机失败，失败计数也会被分流绕过锁定。这与第 2 章「FastAPI 单进程（`uvicorn --workers 1`）」一致。业务接口本身无状态，但要横向扩展必须先把这份状态挪到共享存储（Redis / `sms_code` 表），那是独立 Issue。
 - **依赖层缓存**：Dockerfile 先 `COPY pyproject.toml` 再 `pip install -e ".[mysql]"`，改业务代码时依赖层命中缓存。演示环境连 MySQL 所以要带 `pymysql` 驱动（`[mysql]` extra）。
 
 **首次启动顺序**：
 
 1. **建库 + 建账号**（自动）：容器首次启动时 `docker-entrypoint-initdb.d/init.sql` 执行 `docs/docker/mysql-init.sql`，建 `smarttrip` 库（`utf8mb4`）并创建应用账号 `smarttrip`（只授予本库权限，不给 root）。⚠️ 仅首次、且 `db-data` 卷为空时执行——已有卷不会重跑。
 2. **迁移**（自动）：`web` 启动命令里的 `alembic upgrade head`，按 `0001→0002→0003→0004` 建 5 张表（见第 5 章）。
-3. **种子数据**：POI 来自 `backend/app/seed/pois.json`（20 条演示 POI），由 `poi_repository` 读取，**不走数据库迁移**。因此"迁移完成"不等于"有 POI 可查"——演示靠种子 JSON 提供候选，`poi` 表尚未建（见 5.4）。无独立 `seed` 命令，无需手动执行。
+3. **种子数据**：POI 来自 `backend/app/seed/pois.json`（**360 条演示 POI，覆盖 `CITY_COORDS` 全部 18 个城市、每城 20 条**，满足 selector 的 `min_candidates=20`），由 `poi_repository` 读取，**不走数据库迁移**。`read_pois()` 先查 `poi` 表，表不存在或无数据时回退直读种子 JSON（当前演示阶段 `poi` 表尚未建，见 5.4，实际都走 JSON）。因此"迁移完成"不等于"有 POI 可查"，也无独立 `seed` 命令——演示靠种子 JSON 提供候选。城市坐标与种子 POI 保持一致：新增城市用城市中心 + 确定性偏移生成近似坐标（演示口径，坐标是近似值，景点名称为真实知名景点）。
 
 > 一句话：`docker compose up --build` → MySQL 建库建账号 → web 跑迁移 → uvicorn 起 2 worker → 种子 POI 由 JSON 直读。打开 `http://localhost:8000`。
 
@@ -68,7 +68,7 @@ CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --
 
 - 全局：`pytest --cov=app --cov-fail-under=40`（40%）。
 - 核心模块：engine + services ≥ 60%，由 `Coverage floor (engine/services >= 60%)` 步骤用 `check-coverage-floor.py coverage.xml` 单独校验；该步骤先判断 `coverage.xml` 是否存在，区分"pytest 没跑起来"与"覆盖率不达标"两种红。
-- **当前实际覆盖率**：全局约 **93%**，engine + services 约 **93%**（来自 CI `coverage.xml` 的 `term-missing` 报告），均显著高于 40% / 60% 门禁。本地全量测试 `276 passed, 1 deselected`（`perf` 未选）。
+- **当前实际覆盖率**：全局约 **93%**，engine + services 约 **93%**（来自 CI `coverage.xml` 的 `term-missing` 报告），均显著高于 40% / 60% 门禁。本地全量测试 `329 passed`（2026-12-14 实测，Python 3.13；`perf` 用例随 `-q` 一并执行）。
 
 **Perf Baseline 测量项与结果位置**（`backend/tests/perf/test_plan_performance.py`）：
 
@@ -143,7 +143,7 @@ docker compose exec -T db mysql -uroot -proot_in_demo_only smarttrip < backup-20
 ## 8.7 本章自检清单
 
 - [x] 环境矩阵与 `docker-compose.yml` 实际内容一致（含端口 3307、账号 smarttrip）
-- [x] `web` 启动命令逐字抄自 Dockerfile（`alembic upgrade head && uvicorn ... --workers 2`），并说明依据
+- [x] `web` 启动命令逐字抄自 Dockerfile（`alembic upgrade head && uvicorn ... --workers 1`），并说明依据
 - [x] 首次启动顺序（建库 → 迁移 → 种子）与种子 JSON 现状一致
 - [x] CI job 名称与 `ci.yml` 一致（Backend / Templates / Repo Conventions / Perf Baseline / CI Summary）
 - [x] 覆盖率数字来自 CI `coverage.xml`（约 93%），非估计；门禁口径 40% / 60% 有据
