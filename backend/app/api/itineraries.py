@@ -71,6 +71,7 @@ def _requirement(payload: GenerateRequest) -> Requirement:
         preference_tags=tuple(payload.preference_tags),
         must_visit=tuple(payload.must_visit),
         avoid_poi=tuple(payload.avoid_poi),
+        variant_count=payload.variant_count,
     )
 
 
@@ -196,12 +197,26 @@ def _budget_view(
     ticket_total = _ticket_cost(days)
     travel_minutes = sum(a.travel_minutes for d in days for a in d.activities)
     max_iterations = get_settings().strategy_max_iteration
+
+    # 三个方案按体验档位区分，而不是只换一个门票权重：
+    # 省钱：经济住宿 + 简餐；均衡：默认档；舒适：品质住宿 + 较好餐饮，允许超预算。
+    title = itinerary.title or ""
+    if "省钱" in title:
+        hotel_rate, meal_rate, allow_over_budget = 180.0, 90.0, False
+    elif "舒适" in title:
+        hotel_rate, meal_rate, allow_over_budget = 450.0, 180.0, True
+    else:
+        hotel_rate, meal_rate, allow_over_budget = 300.0, 120.0, False
+
     result = BudgetIterator(max_iterations=max_iterations).iterate(
         CostInputs(
             ticket_total=ticket_total,
             days=itinerary.days,
             party_size=itinerary.party_size,
             travel_minutes=travel_minutes,
+            hotel_rate=hotel_rate,
+            meal_rate=meal_rate,
+            allow_over_budget=allow_over_budget,
         ),
         budget=itinerary.budget,
     )

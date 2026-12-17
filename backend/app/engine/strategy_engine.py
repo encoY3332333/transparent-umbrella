@@ -47,7 +47,7 @@ CHEAP_PRICE_RATIO: Final = 0.5
 _VARIANT_SPECS: Final = (
     ("balanced", "均衡方案", None),
     ("budget", "省钱方案", ("cost", 0.15)),
-    ("preference", "偏好方案", ("pref", 0.20)),
+    ("comfort", "舒适方案", ("pref", 0.20)),
 )
 
 
@@ -60,8 +60,8 @@ def _scope_pool(
     """按方案类型圈定候选池（第一层杠杆）。"""
     if variant == "budget":
         return _cheap_pool(candidates, must_visit)
-    if variant == "preference":
-        return _pref_pool(candidates, tourist, must_visit)
+    if variant == "comfort":
+        return _premium_pool(candidates, must_visit)
     return list(candidates)
 
 
@@ -79,6 +79,25 @@ def _cheap_pool(candidates: Sequence[Candidate], must_visit: Sequence[int]) -> l
     limit = median * CHEAP_PRICE_RATIO
     must = set(must_visit)
     pool = [c for c in candidates if c.poi.price <= limit or c.poi.id in must]
+    if len(pool) < 5:
+        return list(candidates)
+    return pool
+
+
+def _premium_pool(candidates: Sequence[Candidate], must_visit: Sequence[int]) -> list[Candidate]:
+    """舒适池：优先保留高门票/高品质体验点，仍保底免费与必去项。
+
+    没有真实评分数据，价格只是“可消费体验”的代理；池子太小时回退全量，
+    避免为了区分方案而让舒适方案无点可排。
+    """
+    positive = sorted((c for c in candidates if c.poi.price > 0), key=lambda c: c.poi.price, reverse=True)
+    if not positive:
+        return list(candidates)
+    # 取最贵的前 8 个（至少覆盖 4 天 × 2 个点；城市付费点不足时回退）。
+    take = min(len(positive), max(8, len(positive) // 2))
+    must = set(must_visit)
+    pool = [c for c in positive[:take] if c.poi.id not in must]
+    pool = [c for c in candidates if c.poi.id in must or any(c is p for p in pool)]
     if len(pool) < 5:
         return list(candidates)
     return pool

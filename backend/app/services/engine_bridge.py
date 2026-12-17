@@ -69,7 +69,7 @@ class _StrategyEngineLike(Protocol):
 _TITLE_BY_LABEL = {
     "均衡方案": "均衡推荐线",
     "省钱方案": "省钱优先线",
-    "偏好方案": "偏好深度线",
+    "舒适方案": "舒适优先线",
 }
 
 

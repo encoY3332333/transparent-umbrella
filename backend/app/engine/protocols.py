@@ -34,6 +34,8 @@ class Requirement:
     preference_tags: tuple[str, ...] = ()
     must_visit: tuple[int, ...] = ()
     avoid_poi: tuple[int, ...] = ()
+    # 用户选择的方案数（1–3）；默认 3 兼容旧测试，HTTP 入口会显式传值。
+    variant_count: int = 3
 
 
 @dataclass(frozen=True)
