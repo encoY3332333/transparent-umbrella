@@ -57,12 +57,17 @@ def _scope_pool(
     tourist: TouristProfile,
     must_visit: Sequence[int],
 ) -> list[Candidate]:
-    """按方案类型圈定候选池（第一层杠杆）。"""
+    """按方案类型圈定候选池（第一层杠杆）。
+
+    偏好标签不是摆设：先收窄到命中标签的候选（不足 5 个才回退全量），
+    再在这个命中池上做省钱/舒适档的消费分层。
+    """
+    pref = _pref_pool(candidates, tourist, must_visit)
     if variant == "budget":
-        return _cheap_pool(candidates, must_visit)
+        return _cheap_pool(pref, must_visit)
     if variant == "comfort":
-        return _premium_pool(candidates, must_visit)
-    return list(candidates)
+        return _premium_pool(pref, must_visit)
+    return pref
 
 
 def _cheap_pool(candidates: Sequence[Candidate], must_visit: Sequence[int]) -> list[Candidate]:
@@ -183,9 +188,13 @@ class StrategyEngine:
                 self.base_weights if pert is None else self.base_weights.perturbed(pert[0], pert[1])
             )
             plan = self._run_once(scoped, request, weights=weights, must_visit=must_visit)
+            reasons = list(plan.reasons)
+            if request.tourist.preference_tags:
+                tags = "、".join(sorted(request.tourist.preference_tags))
+                reasons.append(f"已优先匹配偏好标签：{tags}")
             plan = PlanResult(
                 days=plan.days,
-                reasons=(f"【{label}】", *plan.reasons),
+                reasons=(f"【{label}】", *reasons),
                 weights=weights,
                 poi_ids=plan.poi_ids,
             )
