@@ -25,7 +25,7 @@
 
 | 写法 | 真实出现位置 | 代码片段 | 语义 |
 |---|---|---|---|
-| 提交式 `session.commit()` | `services/auth_service.py::login`（第 180 行）、`save_preferences`（第 216 行） | `tourist.last_login_at = current; session.commit()` | 修改 ORM 对象后显式提交；`flush()` 先拿到主键（如新建 tourist），再 `commit()` |
+| 提交式 `session.commit()` | `services/auth_service.py::login`、`save_preferences`（约第 187 / 223 行）；#65 后的 `services/share_service.py::ShareService.save` | `tourist.last_login_at = current; session.commit()` | 修改 ORM 对象后显式提交；`flush()` 先拿到主键（如新建 tourist），再 `commit()`。行号会随代码增改漂移，以函数名定位为准 |
 | 上下文 `with session.begin():` | `services/plan_service.py::PlanService.generate` | 在 `with` 块内完成"落 itinerary + day + activity"，出块自动提交、异常自动回滚 | 事务边界由 `with` 显式框定，最适合"多表原子写入" |
 
 两者都满足"事务只在 `services/`"的核心约束——`api/` 只调 service、`engine/` 不碰 session。**取舍**：单对象字段更新用 `commit()` 更直接；多表原子写入（一次生成落 3 张表）用 `with session.begin()` 才能保证要么全落要么全不落。分层约束应理解为"事务只能在 service 层发起"，而非"必须字面写 `session.begin()`"——否则会误判 `auth_service` 违规。
@@ -146,7 +146,7 @@ Traceback (most recent call last):
 
 | 手段 | 目的 |
 |---|---|
-| 无状态服务 + 连接池 | 支持多 worker 水平扩展（Docker `--workers 2`） |
+| 业务无状态 + 连接池 | 业务接口本身无状态，但验证码 / 登录失败计数在 `auth_service` 进程内；Docker 固定 `--workers 1`，横向扩展前须先把状态挪到共享存储 |
 | 外部调用批量 + TTL 缓存 | 把 8–12 次/规划压到 `EXTERNAL_CALL_LIMIT=60` 以内 |
 | 贪心算法替代 ILP | 求解时间可控（ADR-003） |
 | 只重算相邻两项 | 调序 ≤ 1.5s（BR-15，○ 待实现） |

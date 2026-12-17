@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "智能旅游规划系统（SmartTrip）——FastAPI + Jinja2 单体应用"
 requires-python = ">=3.11"
 license = { text = "MIT" }
-authors = [{ name = "《软件工程与项目管理》第 1 组" }]
+authors = [{ name = "《软件工程与项目管理》第六组" }]
 keywords = ["travel", "itinerary", "fastapi", "jinja2"]
 classifiers = [
   "Programming Language :: Python :: 3.11",
