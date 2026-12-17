@@ -59,8 +59,21 @@
     }).addTo(map);
   });
 
+  var bounds = L.latLngBounds(latlngs);
+  function refreshMap() {
+    map.invalidateSize();
+    if (latlngs.length > 1) {
+      map.fitBounds(bounds, { padding: [26, 26] });
+    }
+  }
+
   if (latlngs.length > 1) {
-    map.fitBounds(latlngs, { padding: [26, 26] });
+    map.fitBounds(bounds, { padding: [26, 26] });
+  }
+  window.addEventListener("resize", refreshMap);
+  // 地图 tab 初始是隐藏的；等容器真正显示后再让 Leaflet 重新量尺寸并 fitBounds。
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(refreshMap).observe(el);
   }
 
   function escapeHtml(value) {
