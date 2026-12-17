@@ -69,7 +69,7 @@ class _StrategyEngineLike(Protocol):
 _TITLE_BY_LABEL = {
     "均衡方案": "均衡推荐线",
     "省钱方案": "省钱优先线",
-    "偏好方案": "偏好深度线",
+    "舒适方案": "舒适优先线",
 }
 
 
@@ -96,7 +96,7 @@ class StrategyEnginePacker:
             # ImportError，模块级 import 会让整个应用在未合入时起不来。
             from app.engine.strategy_engine import StrategyEngine
 
-            engine = StrategyEngine()
+            engine = StrategyEngine(keep_variants=True)
         self._engine = engine
 
     # ------------------------------------------------------------------
@@ -139,7 +139,9 @@ class StrategyEnginePacker:
             from app.engine.scorer import Weights
             from app.engine.strategy_engine import StrategyEngine
 
-            return StrategyEngine(base_weights=_to_engine_weights(Weights, weights))
+            return StrategyEngine(
+                base_weights=_to_engine_weights(Weights, weights), keep_variants=True
+            )
         except (ImportError, ValueError, TypeError) as exc:
             # 参数异常不该让整次生成 500：记日志后用默认权重继续，
             # 用户至少能拿到一套方案，运维能从日志里看到配置有问题。
@@ -230,6 +232,7 @@ class _PlanRequestFallback:
     tourist: _TouristFallback
     weather_by_day: Mapping[date | None, str]
     travel_minutes: Mapping[tuple[int, int], int] | None = None
+    party_size: int | None = None
 
 
 def _build_request(requirement: Requirement, context: PlanContext) -> Any:
@@ -268,6 +271,8 @@ def _build_request(requirement: Requirement, context: PlanContext) -> Any:
         # 空 dict 与 None 在 `#6` 里等价（都当「没有路网数据」），
         # 但传 None 更明确，避免被误判成「有矩阵只是全 0」。
         travel_minutes=context.travel_matrix or None,
+        # 人数决定每天节奏；`None` 保留旧调用方的行为（测试替身不强制传）。
+        party_size=requirement.party_size,
     )
 
 

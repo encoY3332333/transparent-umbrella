@@ -30,16 +30,16 @@
 
     <div class="form-row">
       <label>开始日期
-        <input type="date" name="startDate" value="2026-12-01" required>
+        <input type="date" name="startDate" value="{{ default_start }}" required>
       </label>
       <label>结束日期
-        <input type="date" name="endDate" value="2026-12-04" required>
+        <input type="date" name="endDate" value="{{ default_end }}" required>
       </label>
     </div>
 
     <div class="form-row">
       <label>总预算（元）
-        <input type="number" name="budget" value="6000" min="1" step="100" required>
+        <input type="number" name="budget" value="6000" min="500" step="1" required>
       </label>
       <label>出行人数
         <input type="number" name="partySize" value="2" min="1" max="20" required>
@@ -56,6 +56,7 @@
       </label>
       {% endfor %}
     </fieldset>
+    <p class="muted form-note">选「亲子」会自动降低节奏：每天最多 2 个活动，优先亲子标签点并留出休息时间。</p>
 
     <label>方案数
       <select name="variantCount">
@@ -68,6 +69,7 @@
     <button class="btn" type="submit">生成行程</button>
     <p class="muted form-note">
       点击后按钮会置灰，直到结果返回。若服务端正在重试外部数据，可能稍慢。
+      演示数据覆盖城市以当前 seed / POI 表为准；若目标城市无候选，会返回 PLAN_NO_CANDIDATE。
     </p>
   </form>
 

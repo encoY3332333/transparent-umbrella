@@ -70,6 +70,11 @@ class CostInputs:
     travel_minutes: int = 0
     hotel_downgraded: bool = False
     pois_replaced: bool = False
+    # 体验档位：均衡 300/120、省钱 180/90、舒适 450/180（元/晚/人、元/人/天）。
+    hotel_rate: float = HOTEL_COST_PER_NIGHT
+    meal_rate: float = MEAL_COST_PER_PERSON_DAY
+    # 舒适方案允许超过预算，但必须由页面显示“超预算”而不是被自动降成省钱方案。
+    allow_over_budget: bool = False
 
     def clone(self) -> CostInputs:
         return CostInputs(**self.__dict__)
@@ -102,14 +107,14 @@ def _hotel_nights(days: int) -> int:
 
 
 def _hotel_rate(inputs: CostInputs) -> float:
-    return ECONOMY_HOTEL_COST_PER_NIGHT if inputs.hotel_downgraded else HOTEL_COST_PER_NIGHT
+    return ECONOMY_HOTEL_COST_PER_NIGHT if inputs.hotel_downgraded else inputs.hotel_rate
 
 
 def _lines(inputs: CostInputs) -> list[BudgetLine]:
     """把成本状态翻译成四类费用明细。门票是真实价，其余三类标预估。"""
     ticket = 0.0 if inputs.pois_replaced else inputs.ticket_total
     hotel = _hotel_nights(inputs.days) * _hotel_rate(inputs) * max(1, inputs.party_size)
-    meal = inputs.days * inputs.party_size * MEAL_COST_PER_PERSON_DAY
+    meal = inputs.days * inputs.party_size * inputs.meal_rate
     transit = inputs.travel_minutes / 60 * TRANSIT_COST_PER_HOUR
     return [
         BudgetLine(category="ticket", amount=round(ticket, 2), label="景点门票"),
@@ -139,7 +144,9 @@ class BudgetIterator:
         steps: list[ReductionStep] = []
 
         iterations = 0
-        while iterations < self.max_iterations and summary.over_budget:
+        while (
+            iterations < self.max_iterations and summary.over_budget and not state.allow_over_budget
+        ):
             step = self._next_reduction(state, calculator, budget)
             if step is None:
                 # 三类降本都做完了仍超支——没有更多可降空间，提前收敛。

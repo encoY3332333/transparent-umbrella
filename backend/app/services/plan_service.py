@@ -150,6 +150,9 @@ class PlanService:
 
         if not accepted:
             raise BusinessError(code=ErrorCode.PLAN_INFEASIBLE)
+        # 用户选的“方案数”必须生效：1 套只给均衡，2 套给均衡+省钱，
+        # 3 套才给到舒适；通过校验后按引擎的稳定顺序截断。
+        accepted = accepted[: max(1, min(3, requirement.variant_count))]
 
         # ---------- 落库：一个事务，失败全回滚 ----------
         # `with session.begin()` 而不是手动 commit：中途任何异常都会自动 rollback，

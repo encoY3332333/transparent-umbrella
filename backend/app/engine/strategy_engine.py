@@ -47,7 +47,7 @@ CHEAP_PRICE_RATIO: Final = 0.5
 _VARIANT_SPECS: Final = (
     ("balanced", "均衡方案", None),
     ("budget", "省钱方案", ("cost", 0.15)),
-    ("preference", "偏好方案", ("pref", 0.20)),
+    ("comfort", "舒适方案", ("pref", 0.20)),
 )
 
 
@@ -57,12 +57,17 @@ def _scope_pool(
     tourist: TouristProfile,
     must_visit: Sequence[int],
 ) -> list[Candidate]:
-    """按方案类型圈定候选池（第一层杠杆）。"""
+    """按方案类型圈定候选池（第一层杠杆）。
+
+    偏好标签不是摆设：先收窄到命中标签的候选（不足 5 个才回退全量），
+    再在这个命中池上做省钱/舒适档的消费分层。
+    """
+    pref = _pref_pool(candidates, tourist, must_visit)
     if variant == "budget":
-        return _cheap_pool(candidates, must_visit)
-    if variant == "preference":
-        return _pref_pool(candidates, tourist, must_visit)
-    return list(candidates)
+        return _cheap_pool(pref, must_visit)
+    if variant == "comfort":
+        return _premium_pool(pref, must_visit)
+    return pref
 
 
 def _cheap_pool(candidates: Sequence[Candidate], must_visit: Sequence[int]) -> list[Candidate]:
@@ -79,6 +84,27 @@ def _cheap_pool(candidates: Sequence[Candidate], must_visit: Sequence[int]) -> l
     limit = median * CHEAP_PRICE_RATIO
     must = set(must_visit)
     pool = [c for c in candidates if c.poi.price <= limit or c.poi.id in must]
+    if len(pool) < 5:
+        return list(candidates)
+    return pool
+
+
+def _premium_pool(candidates: Sequence[Candidate], must_visit: Sequence[int]) -> list[Candidate]:
+    """舒适池：优先保留高门票/高品质体验点，仍保底免费与必去项。
+
+    没有真实评分数据，价格只是“可消费体验”的代理；池子太小时回退全量，
+    避免为了区分方案而让舒适方案无点可排。
+    """
+    positive = sorted(
+        (c for c in candidates if c.poi.price > 0), key=lambda c: c.poi.price, reverse=True
+    )
+    if not positive:
+        return list(candidates)
+    # 取最贵的前 8 个（至少覆盖 4 天 × 2 个点；城市付费点不足时回退）。
+    take = min(len(positive), max(8, len(positive) // 2))
+    must = set(must_visit)
+    pool = [c for c in positive[:take] if c.poi.id not in must]
+    pool = [c for c in candidates if c.poi.id in must or any(c is p for p in pool)]
     if len(pool) < 5:
         return list(candidates)
     return pool
@@ -124,6 +150,8 @@ class PlanRequest:
     tourist: TouristProfile
     weather_by_day: Mapping[date | None, str]
     travel_minutes: Mapping[tuple[int, int], int] | None = None
+    # 由编排层传入；人数/预算会影响每天的节奏（多人或预算紧时少排一个点）。
+    party_size: int | None = None
 
 
 class StrategyEngine:
@@ -134,11 +162,15 @@ class StrategyEngine:
         *,
         base_weights: Weights | None = None,
         max_plans: int = MAX_PLANS,
+        keep_variants: bool = False,
     ) -> None:
         if not MIN_PLANS <= max_plans <= MAX_PLANS:
             raise ValueError(f"max_plans 必须在 [{MIN_PLANS},{MAX_PLANS}]")
         self.base_weights = base_weights or Weights()
         self.max_plans = max_plans
+        # 用户明确要 1–3 套时，保留“均衡/省钱/舒适”三个成本档位；
+        # 它们即使景点重合，住宿/餐饮与花费档位也不同，仍是有意义的选项。
+        self.keep_variants = keep_variants
 
     def plan(
         self,
@@ -157,10 +189,20 @@ class StrategyEngine:
             weights = (
                 self.base_weights if pert is None else self.base_weights.perturbed(pert[0], pert[1])
             )
+            if "亲子" in request.tourist.preference_tags:
+                # 亲子出行不是简单加一个标签：降低每天强度，并把偏好权重抬高，
+                # 让博物馆/亲子乐园等命中点更稳地进入方案。
+                weights = weights.perturbed("pref", 0.15)
             plan = self._run_once(scoped, request, weights=weights, must_visit=must_visit)
+            reasons = list(plan.reasons)
+            if request.tourist.preference_tags:
+                tags = "、".join(sorted(request.tourist.preference_tags))
+                reasons.append(f"已优先匹配偏好标签：{tags}")
+            if "亲子" in request.tourist.preference_tags:
+                reasons.append("亲子出行：每天最多 2 个活动，优先亲子标签点并留出休息时间")
             plan = PlanResult(
                 days=plan.days,
-                reasons=(f"【{label}】", *plan.reasons),
+                reasons=(f"【{label}】", *reasons),
                 weights=weights,
                 poi_ids=plan.poi_ids,
             )
@@ -186,6 +228,7 @@ class StrategyEngine:
             tourist=request.tourist,
             weather_by_day=request.weather_by_day,
             travel_minutes=request.travel_minutes,
+            party_size=request.party_size,
         )
 
     def _dedupe(
@@ -202,6 +245,8 @@ class StrategyEngine:
         反而违反「活动不足插入自由时段」以外的验收项。保留原方案、只做剔除，
         宁可少给一套，也不给一套残缺的。
         """
+        if self.keep_variants:
+            return list(plans[: self.max_plans])
         kept: list[PlanResult] = []
         for plan in plans:
             if all(overlap_ratio(plan.poi_ids, k.poi_ids) < MAX_OVERLAP_RATIO for k in kept):

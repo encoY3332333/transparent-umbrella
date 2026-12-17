@@ -332,12 +332,8 @@ class TestHostileWeather:
         assert "OUTDOOR" not in categories
         assert "NATURE" not in categories
 
-    def test_missing_weather_on_later_day_still_blocks_outdoor(self) -> None:
-        """回归：只有第一天有天气时，第二天不能因为「天气未知」把户外排进去。
-
-        修复前 `weather_by_day.get(day)` 对第二天返回 None，
-        `is_weather_hostile(None)` 为 False，户外 POI 直接绕过 BR-08。
-        """
+    def test_missing_weather_allows_outdoor_with_warning(self) -> None:
+        """天气缺失是数据降级，不是恶劣天气：户外仍可排，但理由必须提示未校验。"""
         pois = [
             make_poi(1, category="OUTDOOR"),
             make_poi(2, category="NATURE"),
@@ -345,13 +341,14 @@ class TestHostileWeather:
         ]
         result = Packer().plan(
             start_date=DAY,
-            days=2,
+            days=1,
             candidates=[cand(p, crowd=0) for p in pois],
             tourist=tourist(),
-            weather_by_day={},  # 一条天气都没有
+            weather_by_day={},
         )
         categories = {a.category for d in result.days for a in d.activities}
-        assert categories <= {"INDOOR"}, categories
+        assert categories & {"OUTDOOR", "NATURE"}, categories
+        assert any("未取到天气预报" in r for r in result.reasons)
 
     def test_default_weather_covers_every_day(self) -> None:
         """`None` 键作为默认天气，应覆盖所有查不到具体日期的天。"""

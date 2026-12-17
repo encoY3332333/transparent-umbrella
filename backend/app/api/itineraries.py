@@ -71,6 +71,7 @@ def _requirement(payload: GenerateRequest) -> Requirement:
         preference_tags=tuple(payload.preference_tags),
         must_visit=tuple(payload.must_visit),
         avoid_poi=tuple(payload.avoid_poi),
+        variant_count=payload.variant_count,
     )
 
 
@@ -162,7 +163,9 @@ def _to_out(itinerary: Itinerary, conflicts: list[Conflict]) -> ItineraryOut:
         day_count=itinerary.days,
         party_size=itinerary.party_size,
         budget=round(itinerary.budget, 2),
-        total_cost=round(itinerary.total_cost, 2),
+        # `totalCost` 是用户看到的“总花费”，必须包含住宿/餐饮/交通/门票四类；
+        # `itinerary.total_cost` 是排程引擎落库时的门票合计，仅作历史字段保留。
+        total_cost=round(budget_view[0].total, 2),
         total_minutes=itinerary.total_minutes,
         # 旧字段保留（前端 `plan_result.html` 仍读 `.ticket`），但口径改为与
         # `budget_summary.breakdown` 同源的四类，避免两套算法给出不同数字。
@@ -194,12 +197,26 @@ def _budget_view(
     ticket_total = _ticket_cost(days)
     travel_minutes = sum(a.travel_minutes for d in days for a in d.activities)
     max_iterations = get_settings().strategy_max_iteration
+
+    # 三个方案按体验档位区分，而不是只换一个门票权重：
+    # 省钱：经济住宿 + 简餐；均衡：默认档；舒适：品质住宿 + 较好餐饮，允许超预算。
+    title = itinerary.title or ""
+    if "省钱" in title:
+        hotel_rate, meal_rate, allow_over_budget = 180.0, 90.0, False
+    elif "舒适" in title:
+        hotel_rate, meal_rate, allow_over_budget = 450.0, 180.0, True
+    else:
+        hotel_rate, meal_rate, allow_over_budget = 300.0, 120.0, False
+
     result = BudgetIterator(max_iterations=max_iterations).iterate(
         CostInputs(
             ticket_total=ticket_total,
             days=itinerary.days,
             party_size=itinerary.party_size,
             travel_minutes=travel_minutes,
+            hotel_rate=hotel_rate,
+            meal_rate=meal_rate,
+            allow_over_budget=allow_over_budget,
         ),
         budget=itinerary.budget,
     )
@@ -253,6 +270,11 @@ def generate_itinerary(
 ) -> ApiResponse[GenerateResponse]:
     requirement = _requirement(payload)
     context = _context(payload, requirement, session)
+    # `_context` 会读取策略参数；SQLAlchemy 的 autobegin 会让 session 处于事务中，
+    # 而 PlanService.generate 自己用 `with session.begin()` 开写事务。两者不能嵌套，
+    # 这里先结束只读事务（上下文中只有纯 dataclass，不依赖 ORM 对象）。
+    if session.in_transaction():
+        session.rollback()
 
     result = service.generate(session, requirement, context=context)
     ids = [plan.itinerary.id for plan in result.plans]
@@ -340,6 +362,8 @@ async def generate_fragment(
         payload = GenerateRequest.model_validate(_form_to_payload(form))
         requirement = _requirement(payload)
         context = _context(payload, requirement, session)
+        if session.in_transaction():
+            session.rollback()
         result = service.generate(session, requirement, context=context)
     except ValidationError as exc:
         # 表单校验失败也要渲染成片段，否则用户看到的是一屏 JSON

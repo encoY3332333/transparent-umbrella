@@ -14,8 +14,10 @@ POI 表由 Issue #5 落地（`feat/5-poi-crowd-index`）。该分支合入前，
 
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import select
@@ -40,8 +42,10 @@ class PoiRepository:
     def read_pois(self, session: Session, city: str) -> list[Poi]:
         model = _load_model()
         if model is None:
-            logger.warning("POI 表尚不可用（Issue #5 未合入），候选池为空")
-            return []
+            # 演示兜底：POI 表迁移/导入还没落地时，读取仓库里的 seed JSON。
+            # 正式数据仍应走数据库；这避免演示环境因缺表直接得到空候选。
+            logger.info("POI 表尚不可用，读取 seed/pois.json 作为演示候选池")
+            return _read_seed_pois(city, limit=self._max_rows)
 
         stmt = select(model).where(model.status == "PUBLISHED").limit(self._max_rows)
         rows: Sequence[Any] = session.execute(stmt).scalars().all()
@@ -50,6 +54,44 @@ class PoiRepository:
         # `LIKE`（会误中「西安」「西安北」），要么加函数索引（MySQL 上不好写）。
         # 候选上限 300，全量拉回来过滤的代价可以接受。
         return [_to_poi(row) for row in rows if normalize_city(_attr(row, "city", "")) == target]
+
+
+def _read_seed_pois(city: str, *, limit: int) -> list[Poi]:
+    """No POI table yet: fall back to the checked-in seed file for demo."""
+    path = Path(__file__).resolve().parents[1] / "seed" / "pois.json"
+    try:
+        rows = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        logger.warning("seed/pois.json 不可用，候选池为空")
+        return []
+    target = normalize_city(city)
+    result: list[Poi] = []
+    for item in rows:
+        if not isinstance(item, dict):
+            continue
+        if item.get("status", "PUBLISHED") != "PUBLISHED":
+            continue
+        if normalize_city(str(item.get("city", ""))) != target:
+            continue
+        result.append(
+            Poi(
+                id=int(item.get("id", 0)),
+                name=str(item.get("name", "")),
+                city=str(item.get("city", "")),
+                category=str(item.get("category", "OTHER")),
+                lat=float(item.get("lat", 0.0)),
+                lng=float(item.get("lng", item.get("lon", 0.0))),
+                open_time=str(item.get("openTime", "08:00")),
+                close_time=str(item.get("closeTime", "18:00")),
+                price=float(item.get("price", 0.0)),
+                capacity=int(item.get("capacity", 0)),
+                tags=tuple(str(tag) for tag in (item.get("tags") or ())),
+                status=str(item.get("status", "PUBLISHED")),
+            )
+        )
+        if len(result) >= limit:
+            break
+    return result
 
 
 def _load_model() -> Any | None:

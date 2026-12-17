@@ -800,7 +800,7 @@ code {
 .free-slot { margin: 0; padding: 8px 0; font-size: 13px; }
 
 .map-canvas { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
-.map-canvas svg { display: block; width: 100%; height: auto; background: #f8fafc; border-radius: 8px; }
+.map-canvas > svg { display: block; width: 100%; height: auto; background: #f8fafc; border-radius: 8px; }
 .map-route { stroke: #94a3b8; stroke-width: .7; stroke-dasharray: 2 1.5; }
 .map-pin circle { fill: var(--brand); stroke: #fff; stroke-width: .8; }
 .map-pin.is-crowded circle { fill: #e11d48; }
@@ -883,3 +883,12 @@ code {
 .share-status { min-height: 18px; margin-top: 8px; font-size: 12px; color: var(--brand); }
 .share-link { overflow-wrap: anywhere; font-size: 12px; }
 .share-link a { color: var(--brand); }
+
+/* 演示登录页 */
+.login-card { max-width: 620px; margin: 0 auto; }
+.login-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.login-field input { padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; }
+.login-code-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.login-code-row .login-field { margin-bottom: 12px; }
+
+.plan-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border); }

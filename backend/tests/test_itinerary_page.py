@@ -131,9 +131,10 @@ def test_detail_budget_has_four_categories(page_client: TestClient, db: Session)
 
 
 def test_detail_map_falls_back_without_poi_coordinates(
-    page_client: TestClient, db: Session
+    page_client: TestClient, db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     itinerary = _seed(db)
+    monkeypatch.setattr(PoiRepository, "read_pois", lambda self, session, city: [])
     body = page_client.get(f"/itineraries/{itinerary.id}").text
 
     assert "地图暂不可用" in body
