@@ -155,11 +155,15 @@ class StrategyEngine:
         *,
         base_weights: Weights | None = None,
         max_plans: int = MAX_PLANS,
+        keep_variants: bool = False,
     ) -> None:
         if not MIN_PLANS <= max_plans <= MAX_PLANS:
             raise ValueError(f"max_plans 必须在 [{MIN_PLANS},{MAX_PLANS}]")
         self.base_weights = base_weights or Weights()
         self.max_plans = max_plans
+        # 用户明确要 1–3 套时，保留“均衡/省钱/舒适”三个成本档位；
+        # 它们即使景点重合，住宿/餐饮与花费档位也不同，仍是有意义的选项。
+        self.keep_variants = keep_variants
 
     def plan(
         self,
@@ -224,6 +228,8 @@ class StrategyEngine:
         反而违反「活动不足插入自由时段」以外的验收项。保留原方案、只做剔除，
         宁可少给一套，也不给一套残缺的。
         """
+        if self.keep_variants:
+            return list(plans[: self.max_plans])
         kept: list[PlanResult] = []
         for plan in plans:
             if all(overlap_ratio(plan.poi_ids, k.poi_ids) < MAX_OVERLAP_RATIO for k in kept):

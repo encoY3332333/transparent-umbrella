@@ -96,7 +96,7 @@ class StrategyEnginePacker:
             # ImportError，模块级 import 会让整个应用在未合入时起不来。
             from app.engine.strategy_engine import StrategyEngine
 
-            engine = StrategyEngine()
+            engine = StrategyEngine(keep_variants=True)
         self._engine = engine
 
     # ------------------------------------------------------------------
@@ -139,7 +139,9 @@ class StrategyEnginePacker:
             from app.engine.scorer import Weights
             from app.engine.strategy_engine import StrategyEngine
 
-            return StrategyEngine(base_weights=_to_engine_weights(Weights, weights))
+            return StrategyEngine(
+                base_weights=_to_engine_weights(Weights, weights), keep_variants=True
+            )
         except (ImportError, ValueError, TypeError) as exc:
             # 参数异常不该让整次生成 500：记日志后用默认权重继续，
             # 用户至少能拿到一套方案，运维能从日志里看到配置有问题。
