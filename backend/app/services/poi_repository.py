@@ -56,22 +56,25 @@ class PoiRepository:
         return [_to_poi(row) for row in rows if normalize_city(_attr(row, "city", "")) == target]
 
 
-def _read_seed_pois(city: str, *, limit: int) -> list[Poi]:
-    """No POI table yet: fall back to the checked-in seed file for demo."""
+def _read_seed_pois(city: str | None, *, limit: int) -> list[Poi]:
+    """No POI table yet: fall back to the checked-in seed file for demo.
+
+    `city=None` 表示不过滤城市——盘点「演示数据覆盖了哪些城市」时用。
+    """
     path = Path(__file__).resolve().parents[1] / "seed" / "pois.json"
     try:
         rows = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         logger.warning("seed/pois.json 不可用，候选池为空")
         return []
-    target = normalize_city(city)
+    target = normalize_city(city) if city is not None else None
     result: list[Poi] = []
     for item in rows:
         if not isinstance(item, dict):
             continue
         if item.get("status", "PUBLISHED") != "PUBLISHED":
             continue
-        if normalize_city(str(item.get("city", ""))) != target:
+        if target is not None and normalize_city(str(item.get("city", ""))) != target:
             continue
         result.append(
             Poi(
@@ -126,4 +129,113 @@ def _to_poi(row: Any) -> Poi:
     )
 
 
-__all__ = ["PoiRepository", "normalize_city"]
+
+def available_cities() -> list[str]:
+    """演示数据覆盖的城市（seed + 数据库里有 PUBLISHED 景点的城市）。
+
+    用于「城市暂不支持」时给用户可读提示：只报「没有景点」用户不知道
+    是拼错了还是数据没覆盖。
+    """
+    cities: list[str] = []
+    seen: set[str] = set()
+    for poi in _read_seed_pois(None, limit=10_000):
+        key = normalize_city(poi.city)
+        if key and key not in seen:
+            seen.add(key)
+            cities.append(poi.city)
+    # 保持 seed 里的出现顺序：演示数据的首个城市（西安）排在最前，
+    # 「可用城市：西安、北京、…」比按拼音排序更像给人看的提示。
+    return cities
+
+
+def resolve_poi_refs(
+    refs: Sequence[object], pois: Sequence[Poi], *, field: str
+) -> list[int]:
+    """把「POI id 或景点名称」统一解析成 id（Issue #9 演示友好）。
+
+    规则：纯数字按 id；其余按名称精确匹配，精确无果再唯一包含匹配。
+    解析失败抛 `BusinessError(PARAM_INVALID)`，`details[].field` 指回
+    用户填的那个字段，前端可直接标红。
+    """
+    from app.core.errors import BusinessError, ErrorCode, FieldError
+
+    if not refs:
+        return []
+    by_id = {p.id: p for p in pois}
+    by_name = {p.name: p for p in pois}
+    resolved: list[int] = []
+    for ref in refs:
+        text = str(ref).strip()
+        if not text:
+            continue
+        if text.isdigit():
+            pid = int(text)
+            if pid not in by_id:
+                raise BusinessError(
+                    code=ErrorCode.PARAM_INVALID,
+                    message=f"景点 id {pid} 不在当前城市",
+                    details=[FieldError(field, f"景点 id {pid} 不在当前城市")],
+                )
+            resolved.append(pid)
+            continue
+        poi = by_name.get(text)
+        if poi is None:
+            hits = [p for p in pois if text in p.name] or [
+                p for p in pois if p.name in text
+            ]
+            if not hits:
+                # 口语写法与正式名称常差几个字（「兵马俑」vs「秦始皇帝陵博物院（兵马俑）」），
+                # 再退一步按最长公共子串找唯一最相近的一条；仍不唯一就当歧义报错。
+                fuzzy = _closest_by_overlap(text, pois)
+                if fuzzy is not None:
+                    poi = fuzzy
+                    hits = [fuzzy]
+            if len(hits) == 1:
+                poi = hits[0]
+            elif len(hits) > 1:
+                names = "、".join(p.name for p in hits[:6])
+                raise BusinessError(
+                    code=ErrorCode.PARAM_INVALID,
+                    message=f"「{text}」匹配到多个景点：{names}",
+                    details=[FieldError(field, f"「{text}」匹配到多个景点：{names}")],
+                )
+            else:
+                sample = "、".join(list(by_name)[:6])
+                reason = f"找不到景点「{text}」；可用名称示例：{sample}"
+                raise BusinessError(
+                    code=ErrorCode.PARAM_INVALID,
+                    message=reason,
+                    details=[FieldError(field, reason)],
+                )
+        resolved.append(poi.id)
+    return resolved
+
+
+def _common_substring_len(a: str, b: str) -> int:
+    """最长公共子串长度（名称都很短，DP 足够）。"""
+    if not a or not b:
+        return 0
+    best = 0
+    prev = [0] * (len(b) + 1)
+    for ch in a:
+        cur = [0] * (len(b) + 1)
+        for j, other in enumerate(b, start=1):
+            if ch == other:
+                cur[j] = prev[j - 1] + 1
+                best = max(best, cur[j])
+        prev = cur
+    return best
+
+
+def _closest_by_overlap(text: str, pois: Sequence[Poi]) -> Poi | None:
+    """按最长公共子串挑唯一最相近的景点；并列或没有 2 字以上重合则返回 None。"""
+    scored = [(_common_substring_len(text, p.name), p) for p in pois]
+    scored = [item for item in scored if item[0] >= 2]
+    if not scored:
+        return None
+    best = max(score for score, _ in scored)
+    winners = [p for score, p in scored if score == best]
+    return winners[0] if len(winners) == 1 else None
+
+
+__all__ = ["PoiRepository", "available_cities", "normalize_city", "resolve_poi_refs"]

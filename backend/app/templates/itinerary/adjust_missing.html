@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}行程不存在{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">UC-05 · ADJUST ITINERARY</p>
+  <h1>找不到这条行程</h1>
+  <p class="lede">
+    编号 {{ itinerary_id }} 的行程不存在，可能已被删除，或者数据库刚重置过。
+    调整页只对已生成的方案开放。
+  </p>
+</section>
+
+<p class="row">
+  <a class="btn btn-primary" href="/planner">重新生成一套方案</a>
+  <a class="btn btn-ghost" href="/">回到首页</a>
+</p>
+{% endblock %}

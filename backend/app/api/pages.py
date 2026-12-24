@@ -521,83 +521,58 @@ def activity_drawer(
 
 
 @router.get("/itineraries/{itinerary_id}/adjust", response_class=HTMLResponse)
-def adjustment_page(request: Request, itinerary_id: int) -> HTMLResponse:
-    """行程调整页骨架（UC-05）。
+def adjustment_page(
+    request: Request, itinerary_id: int, session: DbDep
+) -> HTMLResponse:
+    """行程调整页（UC-05）。
 
-    当前使用 mock 行程，先把页面结构与交互占位跑通；
-    等 #8 的行程详情接口落地后，把 mock 替换为 service 查询即可。
+    数据来自真实行程（UC-04 落库结果），不再使用写死的示例——
+    「调整页显示的是别的城市的假行程」是现场演示最容易被问住的地方。
     """
     templates: Jinja2Templates = request.app.state.templates
-    mock_itinerary = {
-        "id": itinerary_id,
-        "title": "杭州 → 西安 4 日行程",
-        "budget": 6000,
-        "estimated_cost": 5680,
+    itinerary = session.get(Itinerary, itinerary_id)
+    if itinerary is None:
+        return templates.TemplateResponse(
+            request,
+            "itinerary/adjust_missing.html",
+            _context(request, itinerary_id=itinerary_id),
+            status_code=404,
+        )
+
+    estimated = sum(
+        activity.price
+        for day in itinerary.day_plans
+        for activity in day.activities
+    )
+    payload = {
+        "id": itinerary.id,
+        "title": itinerary.title,
+        "city": itinerary.city,
+        "budget": itinerary.budget,
+        "estimated_cost": estimated,
         "days": [
             {
-                "day": 1,
-                "date": "2026-12-01",
+                "day": day.day_index + 1,
+                "date": day.day_date.strftime("%Y-%m-%d"),
                 "activities": [
                     {
-                        "id": 101,
-                        "time": "09:00",
-                        "name": "陕西历史博物馆",
-                        "category": "人文历史",
-                        "cost": 0,
-                        "locked": True,
-                    },
-                    {
-                        "id": 102,
-                        "time": "14:00",
-                        "name": "大雁塔",
-                        "category": "人文历史",
-                        "cost": 50,
-                        "locked": False,
-                    },
-                ],
-            },
-            {
-                "day": 2,
-                "date": "2026-12-02",
-                "activities": [
-                    {
-                        "id": 201,
-                        "time": "09:00",
-                        "name": "秦始皇帝陵博物院（兵马俑）",
-                        "category": "人文历史",
-                        "cost": 120,
-                        "locked": False,
-                    },
-                    {
-                        "id": 202,
-                        "time": "15:30",
-                        "name": "回民街",
-                        "category": "美食",
-                        "cost": 80,
-                        "locked": False,
-                    },
-                ],
-            },
-            {
-                "day": 3,
-                "date": "2026-12-03",
-                "activities": [
-                    {
-                        "id": 301,
-                        "time": "10:00",
-                        "name": "西安城墙（永宁门）",
-                        "category": "人文历史",
-                        "cost": 54,
-                        "locked": False,
+                        "id": activity.id,
+                        "time": hhmm(activity.start_minute),
+                        "name": activity.poi_name,
+                        "category": activity.category,
+                        "cost": activity.price,
+                        "locked": activity.locked,
                     }
+                    for activity in day.activities
                 ],
-            },
+            }
+            for day in itinerary.day_plans
         ],
     }
     return templates.TemplateResponse(
         request,
         "itinerary/adjust.html",
-        _context(request, itinerary=mock_itinerary),
+        _context(request, itinerary=payload),
     )
 
 

@@ -44,6 +44,7 @@ CONTINUOUS_WALK_LIMIT = 90
 REST_MINUTES = 15
 
 # BR-07
+MUST_VISIT_BONUS = 10.0
 LONG_TRANSFER_MINUTES = 60
 
 # BR-09
@@ -190,6 +191,7 @@ class Packer:
         travel_minutes: Mapping[tuple[int, int], int] | None = None,
         day_start: time = time(9, 0),
         party_size: int | None = None,
+        must_poi_ids: frozenset[int] = frozenset(),
     ) -> PlanResult:
         """生成一套方案。
 
@@ -225,6 +227,7 @@ class Packer:
                 matrix=matrix,
                 day_start=day_start,
                 max_activities=max_activities,
+                must_poi_ids=must_poi_ids,
             )
             day_plans.append(plan)
             # 已排入的 POI 从池子里移除，避免同一次行程内重复安排
@@ -251,6 +254,7 @@ class Packer:
         matrix: Mapping[tuple[int, int], int],
         day_start: time,
         max_activities: int | None = None,
+        must_poi_ids: frozenset[int] = frozenset(),
     ) -> DayPlan:
         plan = DayPlan(day=day)
         cursor = _minutes(day_start)
@@ -287,8 +291,13 @@ class Packer:
                     prev=prev,
                     travel_minutes=slot.travel,
                 )
-                if best is None or breakdown.total > best.score:
-                    best = replace(slot, score=breakdown.total)
+                total = breakdown.total
+                if cand.poi.id in must_poi_ids:
+                    # 必去项是用户硬要求：同一天里只要装得下就先装它，
+                    # 不然「均衡线」会为了少跑几公里把它挤掉。
+                    total += MUST_VISIT_BONUS
+                if best is None or total > best.score:
+                    best = replace(slot, score=total)
 
             if best is None:
                 break

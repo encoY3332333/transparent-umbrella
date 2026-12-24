@@ -33,9 +33,28 @@ DESCRIPTION = """
 """
 
 
+def ensure_schema(settings: Settings) -> None:
+    """非生产环境幂等建表，补齐「忘记跑迁移」的常见部署事故。
+
+    只 `create_all`（缺表补表，已有表不动），不替代 alembic：
+    列变更、数据迁移仍必须走 `alembic upgrade head`。prod 直接跳过。
+    """
+    if settings.app_env == "prod" or not settings.auto_create_schema:
+        return
+    from app.core.deps import get_engine
+    from app.models import Base
+
+    Base.metadata.create_all(bind=get_engine())
+    logger.info("schema 已确保（create_all）env=%s", settings.app_env)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings: Settings = app.state.settings
+    try:
+        ensure_schema(settings)
+    except Exception:  # 建表失败不让进程起不来，请求期会给出具体错误
+        logger.exception("启动建表失败，请检查 DATABASE_URL 或执行 alembic upgrade head")
     logger.info(
         "%s 启动完成 env=%s version=%s db=%s",
         settings.app_name,

@@ -57,11 +57,14 @@ class GenerateRequest(BaseModel):
     origin_city: str | None = Field(default=None, max_length=64)
     party_type: str | None = None
     preference_tags: list[str] = Field(default_factory=list, max_length=6)
-    must_visit: list[int] = Field(default_factory=list)
+    # int 是 POI id（docs/api.md 2.1 契约），str 是景点名称：
+    # 用户在页面上看到的是「西湖」而不是 205，只收 id 会让必去/必避在演示时
+    # 直接 400。名称由路由按该城市 POI 池解析成 id，解析失败给可读提示。
+    must_visit: list[int | str] = Field(default_factory=list)
     # 别名必须手写：`to_camel("avoid_poi")` 得到的是 `avoidPoi`，
     # 而 docs/api.md 2.1 的契约写的是 `avoidPOI`。不指定的话前端照文档传会被
     # `extra="forbid"` 直接打回 `PARAM_INVALID`——字段名对不上的报错极难排查。
-    avoid_poi: list[int] = Field(
+    avoid_poi: list[int | str] = Field(
         default_factory=list, alias="avoidPOI", serialization_alias="avoidPOI"
     )
 
@@ -85,11 +88,13 @@ class GenerateRequest(BaseModel):
                     )
                 ],
             )
-        overlap = set(self.must_visit) & set(self.avoid_poi)
+        # 必去/必避可能是 id 也可能是名称，统一转 str 比较
+        # （int/str 混在一个 set 里 sorted 会抛 TypeError）。
+        overlap = {str(x) for x in self.must_visit} & {str(x) for x in self.avoid_poi}
         if overlap:
             raise BusinessError(
                 code=ErrorCode.CONDITION_MUST_VISIT_CONFLICT,
-                details=[_field("mustVisit", f"与 avoidPOI 重复的 id：{sorted(overlap)}")],
+                details=[_field("mustVisit", f"与 avoidPOI 重复：{sorted(overlap)}")],
             )
         return self
 

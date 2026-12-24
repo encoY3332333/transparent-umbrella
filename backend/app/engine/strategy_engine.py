@@ -229,6 +229,7 @@ class StrategyEngine:
             weather_by_day=request.weather_by_day,
             travel_minutes=request.travel_minutes,
             party_size=request.party_size,
+            must_poi_ids=frozenset(must_visit),
         )
 
     def _dedupe(

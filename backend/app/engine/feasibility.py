@@ -19,7 +19,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from itertools import pairwise
 
@@ -36,6 +36,7 @@ DAILY_LIMIT_CODE = "DAILY_LIMIT_EXCEEDED"
 OPEN_HOURS_CODE = "OUT_OF_OPEN_HOURS"
 WEATHER_CODE = "WEATHER_UNSUITABLE"
 UNPRICED_CODE = "PRICE_PENDING"
+MUST_VISIT_MISSED_CODE = "MUST_VISIT_MISSED"
 
 
 def _to_minute(value: str | None) -> int | None:
@@ -66,6 +67,8 @@ class FeasibilityChecker:
     weather_by_day: dict[date | None, str] | None = None
     travel_matrix: dict[tuple[int, int], int] | None = None
     daily_limit_minutes: int = DAILY_LIMIT_MINUTES
+    # 必去项：`{poi_id: 名称}`。空 dict 表示用户没指定，跳过这项校验。
+    must_visit: dict[int, str] = field(default_factory=dict)
 
     def validate(self, plan: PlanDraft) -> list[Conflict]:
         """返回冲突列表；空列表表示通过。"""
@@ -74,6 +77,7 @@ class FeasibilityChecker:
         conflicts.extend(self._budget_conflicts(plan))
         conflicts.extend(self._open_hours_conflicts(plan))
         conflicts.extend(self._weather_conflicts(plan))
+        conflicts.extend(self._must_visit_conflicts(plan))
         return conflicts
 
     @classmethod
@@ -85,7 +89,37 @@ class FeasibilityChecker:
             start_date=requirement.start_date,
             weather_by_day=dict(context.weather_by_day),
             travel_matrix=dict(context.travel_matrix),
+            must_visit={
+                poi.id: poi.name
+                for poi in context.pois
+                if poi.id in set(requirement.must_visit)
+            },
         )
+
+    # ------------------------------------------------------------------
+    # 0. 必去项有没有落地
+    # ------------------------------------------------------------------
+    def _must_visit_conflicts(self, plan: PlanDraft) -> list[Conflict]:
+        """用户点名要去的景点没排进方案时必须说出来。
+
+        排程受通勤/时长/开放时间约束，确实可能排不进去；但**静默忽略**
+        会让用户以为系统漏了他的要求，这比「去不了」更难排查。
+        """
+        if not self.must_visit:
+            return []
+        placed = {act.poi.id for act in plan.activities}
+        return [
+            Conflict(
+                code=MUST_VISIT_MISSED_CODE,
+                message=(
+                    f"必去景点「{name}」未能排入方案：受通勤时长/开放时间限制，"
+                    "建议减少当天其它景点、延长行程天数或换一套方案"
+                ),
+                severity="WARN",
+            )
+            for poi_id, name in self.must_visit.items()
+            if poi_id not in placed
+        ]
 
     # ------------------------------------------------------------------
     # 1. 时间冲突
