@@ -10,6 +10,7 @@
 | 小组 | 第六组 |
 | 角色 | 组员2 / 工程基建与后端负责人 |
 | GitHub | [`richkoijx`](https://github.com/richkoijx) |
+| 提交身份说明 | `realpcy` 为本人早期 git 提交用户名，与 `richkoijx` 同为邮箱 `3239214173@qq.com`，系同一人（11-10 前后改名）。GitHub 已按邮箱归并为单一贡献者 `richkoijx`（46 commits）；仓库根 `.mailmap` 将历史 `realpcy` 提交统一映射到 `richkoijx`，`git shortlog` / `git blame` 口径一致。 |
 | 仓库 | https://github.com/encoY3332333/transparent-umbrella |
 | 撰写周期 | 2026-10-27 — 2026-12-17（跨两个阶段） |
 

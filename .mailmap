@@ -1,0 +1,4 @@
+# 统一 B 的提交身份：realpcy 是本人早期 git 用户名，与 richkoijx 同邮箱，为同一人。
+# 让 git shortlog / git log --use-mailmap / git blame 将历史提交统一归到 richkoijx。
+# 说明：GitHub 已按邮箱 3239214173@qq.com 自动归并为单一贡献者 richkoijx（46 commits）。
+richkoijx <3239214173@qq.com> realpcy <3239214173@qq.com>
