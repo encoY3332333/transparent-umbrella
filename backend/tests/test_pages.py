@@ -73,3 +73,21 @@ def test_explore_page_falls_back_to_supported_city(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert 'value="西安" selected' in response.text
+
+
+def test_explore_page_offers_add_own_poi(client: TestClient) -> None:
+    """景点不够用时的出口：用户自己能在地图上加一个。"""
+    body = client.get("/explore").text
+
+    assert 'id="add-poi"' in body
+    assert 'id="add-dialog"' in body
+    assert 'id="add-hint"' in body
+    assert "添加景点" in body
+
+
+def test_index_reports_poi_scale_per_city(client: TestClient) -> None:
+    """首页别再写死「每城 20 条」，也别承诺一个不存在的数字。"""
+    body = client.get("/").text
+
+    assert "每城 20 条" not in body
+    assert "也可以自己在地图上添加" in body or "自己在地图上添加" in body

@@ -47,6 +47,7 @@ from app.schemas.itinerary import (
 )
 from app.services.adjust_service import apply_adjustment
 from app.services.plan_service import PlanService
+from app.services.poi_catalog import category_label
 from app.services.poi_repository import PoiRepository, available_cities, resolve_poi_refs
 from app.services.strategy_service import StrategyService
 
@@ -147,6 +148,8 @@ def _to_out(itinerary: Itinerary, conflicts: list[Conflict]) -> ItineraryOut:
         if conflict.day_index is not None:
             day_warnings[conflict.day_index].append(conflict.message)
 
+    must_ids = _must_visit_ids(itinerary)
+
     days = [
         OutputDay(
             day_index=day.day_index,
@@ -158,6 +161,8 @@ def _to_out(itinerary: Itinerary, conflicts: list[Conflict]) -> ItineraryOut:
                     poi_id=act.poi_id,
                     poi_name=act.poi_name,
                     category=act.category,
+                    category_label=category_label(act.category),
+                    must_visit=act.poi_id in must_ids,
                     start_time=hhmm(act.start_minute),
                     end_time=hhmm(act.end_minute),
                     start_minute=act.start_minute,
@@ -269,6 +274,18 @@ def _budget_view(
 
 def _ticket_cost(days: list[OutputDay]) -> float:
     return round(sum(a.cost for d in days for a in d.activities), 2)
+
+
+def _must_visit_ids(itinerary: Itinerary) -> set[int]:
+    """行程里记录的「用户点名必去」景点 id；老数据没有这一列内容时按空处理。"""
+    raw = getattr(itinerary, "must_visit_json", "") or "[]"
+    try:
+        parsed = json.loads(raw)
+    except (TypeError, ValueError):
+        return set()
+    if not isinstance(parsed, list):
+        return set()
+    return {int(item) for item in parsed if str(item).lstrip("-").isdigit()}
 
 
 def _parse_reasons(raw: str) -> list[dict[str, str]]:

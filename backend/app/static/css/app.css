@@ -1058,3 +1058,53 @@ code {
   font-family: inherit;
 }
 .replace-option:hover { background: var(--brand-soft); }
+
+/* ---------------- 地图选点：用户自己添加的景点 ---------------- */
+.explore-side-head .row { flex: 1; min-width: 0; gap: 6px; }
+.explore-side-head .btn { white-space: nowrap; }
+.btn.is-active { background: var(--brand); color: #fff; border-color: var(--brand); }
+.poi-tag {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 16px;
+  background: #f5f3ff;
+  color: #7c3aed;
+}
+.poi-del { font-size: 12px; color: var(--muted); }
+.poi-del:hover { color: #be123c; }
+#poi-map.is-picking { cursor: crosshair; }
+#poi-map.is-picking::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px dashed var(--brand);
+  border-radius: 8px;
+  pointer-events: none;
+}
+.add-hint { color: var(--brand); font-weight: 500; }
+
+.add-poi-dialog {
+  width: min(480px, 94vw);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  box-shadow: 0 12px 40px rgba(15, 23, 42, 0.18);
+}
+.add-poi-dialog::backdrop { background: rgba(15, 23, 42, 0.35); }
+.add-poi-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.add-poi-head h2 { margin: 0 0 4px; font-size: 16px; }
+.add-poi-form { display: flex; flex-direction: column; gap: 10px; }
+.add-poi-form .field { margin: 0; }
+.add-poi-form .field span { font-size: 12px; color: var(--muted); }
+.add-tags { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin: 0; }
+.add-tags legend { font-size: 12px; color: var(--muted); padding: 0 4px; }
+.chip-check { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; font-size: 13px; }
+.add-actions { justify-content: flex-end; }
+
+/* ---------------- 结果页：按所选景点生成的说明与「必去」徽标 ---------------- */
+.notice-must { border-left: 4px solid #7c3aed; background: #faf5ff; padding: 10px 14px; border-radius: 0 var(--radius) var(--radius) 0; }
+.notice-must strong { font-size: 13.5px; }
+.chip-must { background: #ede9fe; color: #6d28d9; }

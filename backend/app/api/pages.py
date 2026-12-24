@@ -17,7 +17,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 from sqlalchemy import select
 
-from app.api.itineraries import _load, _to_out
+from app.api.itineraries import _load, _must_visit_ids, _to_out
 from app.core.config import get_settings
 from app.core.deps import DbDep, OptionalTouristDep
 from app.core.errors import BusinessError, ErrorCode
@@ -32,6 +32,7 @@ from app.services.poi_repository import (
     PoiRepository,
     available_cities,
     normalize_city,
+    poi_count_range,
     seed_poi_count,
 )
 from app.services.share_service import ShareService
@@ -81,6 +82,7 @@ def index(request: Request) -> HTMLResponse:
     templates: Jinja2Templates = request.app.state.templates
     cities = available_cities()
     preview = "、".join(cities[:6]) + ("等" if len(cities) > 6 else "")
+    min_per_city, max_per_city = poi_count_range()
     return templates.TemplateResponse(
         request,
         "index.html",
@@ -90,6 +92,8 @@ def index(request: Request) -> HTMLResponse:
             city_count=len(cities),
             city_preview=preview,
             poi_count=seed_poi_count(),
+            poi_min=min_per_city,
+            poi_max=max_per_city,
         ),
     )
 
@@ -277,9 +281,11 @@ def _detail_context(session: Any, itinerary_id: int) -> dict[str, Any]:
     rows = _load(session, [itinerary_id])
     if not rows:
         raise BusinessError(ErrorCode.NOT_FOUND, message="行程不存在或已被删除")
-    out = _to_out(rows[0], [])
+    itinerary = rows[0]
+    out = _to_out(itinerary, [])
     budget_rows, budget_gradient = _budget_context(out)
     map_points, map_segments, map_available = _map_context(session, out)
+    must_scheduled, must_missing = _must_visit_context(session, itinerary, out)
     return {
         "itinerary": out,
         "budget_rows": budget_rows,
@@ -287,12 +293,47 @@ def _detail_context(session: Any, itinerary_id: int) -> dict[str, Any]:
         "map_points": map_points,
         "map_segments": map_segments,
         "map_available": map_available,
+        "must_scheduled": must_scheduled,
+        "must_missing": must_missing,
         "status_labels": {
             "PROPOSED": "待确认",
             "ADJUSTED": "已调整",
             "CONFIRMED": "已确认",
         },
     }
+
+
+def _must_visit_context(
+    session: Any, itinerary: Itinerary, out: ItineraryOut
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """用户点名的必去景点落到了哪一天，以及哪些没排进去。
+
+    「勾了景点但结果看起来跟默认路线一样」是地图选点最容易被误解的地方：
+    真实情况是排进去了，但页面上没有任何标记。这里把「排进哪一天几点」
+    和「没排进去的原因入口」都算好，模板直接渲染成一条说明。
+    """
+    must_ids = _must_visit_ids(itinerary)
+    if not must_ids:
+        return [], []
+
+    placed: dict[int, tuple[int, str, str]] = {}
+    for day in out.days:
+        for activity in day.activities:
+            if activity.poi_id in must_ids and activity.poi_id not in placed:
+                placed[activity.poi_id] = (day.day_no, activity.start_time, activity.poi_name)
+
+    names = {poi.id: poi.name for poi in PoiRepository().read_pois(session, out.city)}
+    scheduled = [
+        {
+            "poi_id": poi_id,
+            "name": info[2],
+            "day_no": info[0],
+            "time": info[1],
+        }
+        for poi_id, info in sorted(placed.items(), key=lambda item: (item[1][0], item[1][1]))
+    ]
+    missing = [names.get(poi_id, f"景点 {poi_id}") for poi_id in sorted(must_ids - set(placed))]
+    return scheduled, missing
 
 
 @router.get("/login", response_class=HTMLResponse)

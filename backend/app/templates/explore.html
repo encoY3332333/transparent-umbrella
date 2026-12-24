@@ -65,12 +65,18 @@
     <p class="muted map-note" id="map-note">
       点位与信息来自课程演示数据；底图瓦片需要联网，离线时只显示点位与相对位置。
     </p>
+    <p class="map-note add-hint" id="add-hint" hidden>
+      在地图上点一下要添加的位置，再填写景点名称即可。按 Esc 取消。
+    </p>
   </section>
 
   <aside class="explore-side">
     <div class="explore-side-head">
       <strong id="poi-count">{{ pois|length }} 个景点</strong>
-      <input type="search" id="poi-search" placeholder="搜索景点名称" aria-label="搜索景点名称">
+      <div class="row">
+        <input type="search" id="poi-search" placeholder="搜索景点名称" aria-label="搜索景点名称">
+        <button type="button" class="btn btn-ghost btn-sm" id="add-poi">＋ 添加景点</button>
+      </div>
     </div>
     <ul class="poi-list" id="poi-list" aria-label="景点列表"></ul>
 
@@ -97,6 +103,64 @@
     <button type="button" class="btn" id="generate" disabled>用这些景点生成行程</button>
   </div>
 </div>
+
+<dialog class="add-poi-dialog" id="add-dialog">
+  <form method="dialog" id="add-form" class="add-poi-form">
+    <header class="add-poi-head">
+      <h2>添加自己的景点</h2>
+      <span class="muted" id="add-coord">—</span>
+    </header>
+    <p class="muted">
+      名称和位置是你的，门票与时长只是排程参考，之后还能删掉。
+    </p>
+    <label class="field">
+      <span>景点名称 *</span>
+      <input type="text" id="add-name" maxlength="40" required placeholder="例如：大学室友推荐的小馆子">
+    </label>
+    <div class="row">
+      <label class="field">
+        <span>类别</span>
+        <select id="add-category">
+          <option value="INDOOR">室内</option>
+          <option value="OUTDOOR">户外</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>门票（元）</span>
+        <input type="number" id="add-price" min="0" max="2000" step="1" value="0">
+      </label>
+      <label class="field">
+        <span>建议游览（分钟）</span>
+        <input type="number" id="add-duration" min="30" max="480" step="30" value="90">
+      </label>
+    </div>
+    <div class="row">
+      <label class="field">
+        <span>开放时间</span>
+        <input type="time" id="add-open" value="09:00">
+      </label>
+      <label class="field">
+        <span>关闭时间</span>
+        <input type="time" id="add-close" value="18:00">
+      </label>
+    </div>
+    <fieldset class="add-tags">
+      <legend>标签（可多选）</legend>
+      {% for tag in ["人文历史", "自然风光", "美食", "夜生活", "摄影", "亲子"] %}
+      <label class="chip-check"><input type="checkbox" value="{{ tag }}">{{ tag }}</label>
+      {% endfor %}
+    </fieldset>
+    <label class="field">
+      <span>一句介绍（可选，200 字以内）</span>
+      <textarea id="add-intro" rows="2" maxlength="200" placeholder="为什么想去？有什么要注意的？"></textarea>
+    </label>
+    <p class="muted" id="add-status" role="status"></p>
+    <div class="row add-actions">
+      <button type="button" class="btn btn-ghost" id="add-cancel">取消</button>
+      <button type="button" class="btn" id="add-save">保存这个景点</button>
+    </div>
+  </form>
+</dialog>
 
 <script type="application/json" id="poi-data">{{ poi_payload | safe }}</script>
 {% endblock %}

@@ -113,6 +113,10 @@ class ActivityOut(BaseModel):
     poi_id: int
     poi_name: str
     category: str
+    # 类别中文名：页面直接展示，不再让用户看到 INDOOR / OUTDOOR 这种内部枚举
+    category_label: str = ""
+    # 这一项是不是用户在「地图选点」里点名的必去景点（结果页据此标徽标）
+    must_visit: bool = False
     start_time: str
     end_time: str
     start_minute: int

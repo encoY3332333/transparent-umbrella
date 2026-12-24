@@ -31,6 +31,22 @@
     </div>
   </header>
 
+  {% if must_scheduled or must_missing %}
+  <div class="notice notice-must">
+    <strong>这套行程是按你在地图上勾的景点排的</strong>
+    <ul class="details">
+      {% for item in must_scheduled %}
+      <li>已排入：{{ item.name }} · Day {{ item.day_no }} {{ item.time }}</li>
+      {% endfor %}
+      {% for name in must_missing %}
+      <li class="conflict-warn">
+        没有排进去：{{ name }}（天数或预算不够，可回「地图选点」少勾几个或多给一天）
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
   {% if itinerary.conflicts %}
   <div class="notice notice-warn">
     <strong>可行性提示</strong>

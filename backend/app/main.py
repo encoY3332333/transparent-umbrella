@@ -44,8 +44,35 @@ def ensure_schema(settings: Settings) -> None:
     from app.core.deps import get_engine
     from app.models import Base
 
-    Base.metadata.create_all(bind=get_engine())
+    engine = get_engine()
+    Base.metadata.create_all(bind=engine)
+    _ensure_demo_columns(engine)
     logger.info("schema 已确保（create_all）env=%s", settings.app_env)
+
+
+# 演示档位里「老库缺新列」的补列清单：(表, 列, 列定义)。
+# `create_all` 只补表不补列，用户手里的旧 `smarttrip.db` 会缺这些列，
+# 于是详情页/生成接口直接 500。这里补的只是带默认值的展示字段，
+# 不涉及数据搬迁；正式环境仍应走 alembic。
+_DEMO_COLUMNS: tuple[tuple[str, str, str], ...] = (
+    ("itinerary", "must_visit_json", "TEXT NOT NULL DEFAULT '[]'"),
+)
+
+
+def _ensure_demo_columns(engine: object) -> None:
+    from sqlalchemy import inspect, text
+
+    inspector = inspect(engine)
+    tables = set(inspector.get_table_names())
+    for table, column, ddl in _DEMO_COLUMNS:
+        if table not in tables:
+            continue
+        existing = {col["name"] for col in inspector.get_columns(table)}
+        if column in existing:
+            continue
+        with engine.begin() as conn:  # type: ignore[attr-defined]
+            conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
+        logger.info("演示库补列：%s.%s", table, column)
 
 
 @asynccontextmanager

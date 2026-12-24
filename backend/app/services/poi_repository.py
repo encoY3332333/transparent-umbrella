@@ -24,6 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.engine.selector import Poi
+from app.models.custom_poi import CUSTOM_POI_ID_BASE
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +41,10 @@ class PoiRepository:
         self._max_rows = max_rows
 
     def read_pois(self, session: Session, city: str) -> list[Poi]:
+        pois = self._read_builtin(session, city)
+        return pois + _read_custom_pois(session, city)
+
+    def _read_builtin(self, session: Session, city: str) -> list[Poi]:
         model = _load_model()
         if model is None:
             # 演示兜底：POI 表迁移/导入还没落地时，读取仓库里的 seed JSON。
@@ -105,6 +110,64 @@ def _load_model() -> Any | None:
     return PoiModel
 
 
+def _read_custom_pois(session: Session, city: str) -> list[Poi]:
+    """用户在地图上自己添加的景点。
+
+    读不到表（老库还没建表）时返回空列表而不是报错：地图页多一条少一条
+    不该让整页 500。id 用 `CUSTOM_POI_ID_BASE + 行 id`，与种子 id 不冲突，
+    因此排程、必去解析、调整页替换都不需要区分来源。
+    """
+    try:
+        from app.models.custom_poi import CustomPoi
+    except ImportError:  # pragma: no cover - 模型始终存在，防御性兜底
+        return []
+    try:
+        rows = session.execute(select(CustomPoi)).scalars().all()
+    except Exception:  # noqa: BLE001 - 缺表只降级，不影响内置景点
+        logger.info("custom_pois 表尚不可用，跳过用户添加的景点")
+        session.rollback()
+        return []
+
+    target = normalize_city(city)
+    result: list[Poi] = []
+    for row in rows:
+        if normalize_city(row.city) != target:
+            continue
+        result.append(
+            Poi(
+                id=CUSTOM_POI_ID_BASE + row.id,
+                name=row.name,
+                city=row.city,
+                category=row.category,
+                lat=float(row.lat),
+                lng=float(row.lng),
+                open_time=row.open_time,
+                close_time=row.close_time,
+                price=float(row.price),
+                # 用户添加的景点没有历史客流数据，给一个中性容量：
+                # 引擎用它做拥挤度估算，0 会被当成「极易拥挤」。
+                capacity=int(getattr(row, "capacity", 0) or 500),
+                tags=tuple(_json_list(row.tags_json)),
+                status="PUBLISHED",
+                duration_minutes=int(row.duration_minutes or 90),
+                intro=row.intro or "",
+            )
+        )
+    return result
+
+
+def _json_list(raw: str | None) -> list[str]:
+    if not raw:
+        return []
+    try:
+        parsed = json.loads(raw)
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(parsed, list):
+        return []
+    return [str(item) for item in parsed if str(item).strip()]
+
+
 def _attr(row: Any, name: str, default: Any) -> Any:
     """POI 表由别人维护，字段名可能略有出入（如 `lng` / `lon`）；
     取不到就给默认值，让 engine 侧的类型约束兜底，而不是在这里 KeyError。"""
@@ -133,6 +196,20 @@ def _to_poi(row: Any) -> Poi:
 def seed_poi_count() -> int:
     """演示景点总数（首页展示「覆盖多少个景点」用）。"""
     return len(_read_seed_pois(None, limit=10_000))
+
+
+def poi_count_range() -> tuple[int, int]:
+    """每城景点数的区间（最少、最多），首页用来写「每城 N–M 个」。
+
+    写死「每城 20 条」在扩充数据后一定会变成假话，这里直接从数据算。
+    """
+    counts: dict[str, int] = {}
+    for poi in _read_seed_pois(None, limit=10_000):
+        key = normalize_city(poi.city)
+        counts[key] = counts.get(key, 0) + 1
+    if not counts:
+        return 0, 0
+    return min(counts.values()), max(counts.values())
 
 
 def available_cities() -> list[str]:

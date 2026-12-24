@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 from app.engine.selector import Poi
+from app.models.custom_poi import CUSTOM_POI_ID_BASE
 
 CATEGORY_LABELS: dict[str, str] = {
     "INDOOR": "室内",
@@ -328,7 +329,10 @@ def build_intro(poi: Poi, duration: int) -> str:
 
 def poi_card(poi: Poi) -> dict[str, object]:
     """一条景点卡片数据，`/api/pois` 与地图页共用同一口径。"""
-    duration = suggest_duration(poi)
+    # 用户自己添加的景点带了自己的建议时长与介绍，按他填的展示；
+    # 其余景点沿用按类别/名称推断的口径。
+    duration = poi.duration_minutes or suggest_duration(poi)
+    intro = poi.intro or build_intro(poi, duration)
     return {
         "id": poi.id,
         "name": poi.name,
@@ -343,5 +347,6 @@ def poi_card(poi: Poi) -> dict[str, object]:
         "lng": poi.lng,
         "tags": list(poi.tags),
         "duration_minutes": duration,
-        "intro": build_intro(poi, duration),
+        "intro": intro,
+        "custom": poi.id >= CUSTOM_POI_ID_BASE,
     }

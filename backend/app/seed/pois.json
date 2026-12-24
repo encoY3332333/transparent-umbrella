@@ -6276,5 +6276,2637 @@
       "自然风光"
     ],
     "status": "PUBLISHED"
+  },
+  {
+    "id": 1000,
+    "name": "青龙寺",
+    "city": "西安",
+    "category": "OUTDOOR",
+    "lat": 34.2318,
+    "lng": 108.994,
+    "openTime": "08:30",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 8000,
+    "tags": [
+      "人文历史",
+      "摄影"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1001,
+    "name": "大兴善寺",
+    "city": "西安",
+    "category": "OUTDOOR",
+    "lat": 34.2296,
+    "lng": 108.953,
+    "openTime": "08:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 6000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1002,
+    "name": "广仁寺",
+    "city": "西安",
+    "category": "OUTDOOR",
+    "lat": 34.2748,
+    "lng": 108.925,
+    "openTime": "08:00",
+    "closeTime": "18:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 4000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1003,
+    "name": "西安半坡博物馆",
+    "city": "西安",
+    "category": "INDOOR",
+    "lat": 34.2726,
+    "lng": 109.048,
+    "openTime": "08:00",
+    "closeTime": "17:30",
+    "crossMidnight": false,
+    "price": 55.0,
+    "capacity": 3000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1004,
+    "name": "陕西自然博物馆",
+    "city": "西安",
+    "category": "INDOOR",
+    "lat": 34.2118,
+    "lng": 108.9415,
+    "openTime": "09:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 30.0,
+    "capacity": 4000,
+    "tags": [
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1005,
+    "name": "大唐西市博物馆",
+    "city": "西安",
+    "category": "INDOOR",
+    "lat": 34.241,
+    "lng": 108.899,
+    "openTime": "09:00",
+    "closeTime": "17:30",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 3000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1006,
+    "name": "高家大院",
+    "city": "西安",
+    "category": "INDOOR",
+    "lat": 34.263,
+    "lng": 108.943,
+    "openTime": "08:30",
+    "closeTime": "22:00",
+    "crossMidnight": false,
+    "price": 25.0,
+    "capacity": 800,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1007,
+    "name": "化觉巷清真大寺",
+    "city": "西安",
+    "category": "INDOOR",
+    "lat": 34.2645,
+    "lng": 108.9405,
+    "openTime": "08:00",
+    "closeTime": "19:00",
+    "crossMidnight": false,
+    "price": 25.0,
+    "capacity": 1500,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1008,
+    "name": "西安植物园",
+    "city": "西安",
+    "category": "OUTDOOR",
+    "lat": 34.198,
+    "lng": 109.01,
+    "openTime": "08:00",
+    "closeTime": "18:00",
+    "crossMidnight": false,
+    "price": 10.0,
+    "capacity": 6000,
+    "tags": [
+      "自然风光",
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1009,
+    "name": "秦岭四宝科学公园",
+    "city": "西安",
+    "category": "OUTDOOR",
+    "lat": 34.032,
+    "lng": 108.878,
+    "openTime": "09:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 80.0,
+    "capacity": 5000,
+    "tags": [
+      "亲子",
+      "自然风光"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1010,
+    "name": "终南山南五台",
+    "city": "西安",
+    "category": "OUTDOOR",
+    "lat": 33.993,
+    "lng": 108.963,
+    "openTime": "08:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 60.0,
+    "capacity": 6000,
+    "tags": [
+      "自然风光"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1011,
+    "name": "楼观台",
+    "city": "西安",
+    "category": "OUTDOOR",
+    "lat": 34.058,
+    "lng": 108.33,
+    "openTime": "08:30",
+    "closeTime": "17:30",
+    "crossMidnight": false,
+    "price": 40.0,
+    "capacity": 5000,
+    "tags": [
+      "人文历史",
+      "自然风光"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1012,
+    "name": "昆明池七夕公园",
+    "city": "西安",
+    "category": "OUTDOOR",
+    "lat": 34.21,
+    "lng": 108.762,
+    "openTime": "09:00",
+    "closeTime": "21:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 15000,
+    "tags": [
+      "亲子",
+      "摄影"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1013,
+    "name": "诗经里小镇",
+    "city": "西安",
+    "category": "OUTDOOR",
+    "lat": 34.201,
+    "lng": 108.731,
+    "openTime": "10:00",
+    "closeTime": "21:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 8000,
+    "tags": [
+      "亲子",
+      "美食"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1014,
+    "name": "白鹿原影视城",
+    "city": "西安",
+    "category": "OUTDOOR",
+    "lat": 34.132,
+    "lng": 109.068,
+    "openTime": "09:00",
+    "closeTime": "18:00",
+    "crossMidnight": false,
+    "price": 80.0,
+    "capacity": 10000,
+    "tags": [
+      "亲子",
+      "摄影"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1015,
+    "name": "陕西科技馆",
+    "city": "西安",
+    "category": "INDOOR",
+    "lat": 34.259,
+    "lng": 108.949,
+    "openTime": "09:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 30.0,
+    "capacity": 3000,
+    "tags": [
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1016,
+    "name": "曲江海洋极地公园",
+    "city": "西安",
+    "category": "INDOOR",
+    "lat": 34.204,
+    "lng": 108.969,
+    "openTime": "09:30",
+    "closeTime": "17:30",
+    "crossMidnight": false,
+    "price": 150.0,
+    "capacity": 6000,
+    "tags": [
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1017,
+    "name": "西影电影艺术体验中心",
+    "city": "西安",
+    "category": "INDOOR",
+    "lat": 34.225,
+    "lng": 108.97,
+    "openTime": "10:00",
+    "closeTime": "18:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 2000,
+    "tags": [
+      "摄影",
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1018,
+    "name": "西安城墙含光门遗址博物馆",
+    "city": "西安",
+    "category": "INDOOR",
+    "lat": 34.252,
+    "lng": 108.933,
+    "openTime": "08:00",
+    "closeTime": "18:00",
+    "crossMidnight": false,
+    "price": 54.0,
+    "capacity": 2000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1019,
+    "name": "唐城墙遗址公园",
+    "city": "西安",
+    "category": "OUTDOOR",
+    "lat": 34.2015,
+    "lng": 108.948,
+    "openTime": "08:00",
+    "closeTime": "22:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 8000,
+    "tags": [
+      "摄影",
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1020,
+    "name": "慕田峪长城",
+    "city": "北京",
+    "category": "OUTDOOR",
+    "lat": 40.431,
+    "lng": 116.568,
+    "openTime": "07:30",
+    "closeTime": "17:30",
+    "crossMidnight": false,
+    "price": 45.0,
+    "capacity": 12000,
+    "tags": [
+      "人文历史",
+      "自然风光"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1021,
+    "name": "居庸关长城",
+    "city": "北京",
+    "category": "OUTDOOR",
+    "lat": 40.288,
+    "lng": 116.069,
+    "openTime": "08:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 40.0,
+    "capacity": 9000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1022,
+    "name": "香山公园",
+    "city": "北京",
+    "category": "OUTDOOR",
+    "lat": 39.996,
+    "lng": 116.188,
+    "openTime": "06:00",
+    "closeTime": "19:00",
+    "crossMidnight": false,
+    "price": 10.0,
+    "capacity": 20000,
+    "tags": [
+      "自然风光",
+      "摄影"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1023,
+    "name": "中国科学技术馆",
+    "city": "北京",
+    "category": "INDOOR",
+    "lat": 40.0045,
+    "lng": 116.39,
+    "openTime": "09:30",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 30.0,
+    "capacity": 6000,
+    "tags": [
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1024,
+    "name": "北京自然博物馆",
+    "city": "北京",
+    "category": "INDOOR",
+    "lat": 39.882,
+    "lng": 116.398,
+    "openTime": "09:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 4000,
+    "tags": [
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1025,
+    "name": "首都博物馆",
+    "city": "北京",
+    "category": "INDOOR",
+    "lat": 39.907,
+    "lng": 116.341,
+    "openTime": "09:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 5000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1026,
+    "name": "中国美术馆",
+    "city": "北京",
+    "category": "INDOOR",
+    "lat": 39.925,
+    "lng": 116.403,
+    "openTime": "09:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 3000,
+    "tags": [
+      "摄影",
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1027,
+    "name": "三里屯太古里",
+    "city": "北京",
+    "category": "OUTDOOR",
+    "lat": 39.937,
+    "lng": 116.455,
+    "openTime": "10:00",
+    "closeTime": "22:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 30000,
+    "tags": [
+      "夜生活",
+      "美食"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1028,
+    "name": "前门大街",
+    "city": "北京",
+    "category": "OUTDOOR",
+    "lat": 39.899,
+    "lng": 116.398,
+    "openTime": "09:00",
+    "closeTime": "22:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 25000,
+    "tags": [
+      "美食",
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1029,
+    "name": "大栅栏",
+    "city": "北京",
+    "category": "OUTDOOR",
+    "lat": 39.897,
+    "lng": 116.393,
+    "openTime": "09:00",
+    "closeTime": "21:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 20000,
+    "tags": [
+      "美食",
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1030,
+    "name": "北京环球影城",
+    "city": "北京",
+    "category": "OUTDOOR",
+    "lat": 39.856,
+    "lng": 116.677,
+    "openTime": "09:00",
+    "closeTime": "20:00",
+    "crossMidnight": false,
+    "price": 528.0,
+    "capacity": 30000,
+    "tags": [
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1031,
+    "name": "朝阳公园",
+    "city": "北京",
+    "category": "OUTDOOR",
+    "lat": 39.943,
+    "lng": 116.478,
+    "openTime": "06:00",
+    "closeTime": "21:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 20000,
+    "tags": [
+      "亲子",
+      "自然风光"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1032,
+    "name": "玉渊潭公园",
+    "city": "北京",
+    "category": "OUTDOOR",
+    "lat": 39.916,
+    "lng": 116.317,
+    "openTime": "06:00",
+    "closeTime": "21:00",
+    "crossMidnight": false,
+    "price": 2.0,
+    "capacity": 15000,
+    "tags": [
+      "自然风光",
+      "摄影"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1033,
+    "name": "陶然亭公园",
+    "city": "北京",
+    "category": "OUTDOOR",
+    "lat": 39.879,
+    "lng": 116.376,
+    "openTime": "06:00",
+    "closeTime": "21:30",
+    "crossMidnight": false,
+    "price": 2.0,
+    "capacity": 12000,
+    "tags": [
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1034,
+    "name": "北京天文馆",
+    "city": "北京",
+    "category": "INDOOR",
+    "lat": 39.937,
+    "lng": 116.333,
+    "openTime": "09:00",
+    "closeTime": "16:30",
+    "crossMidnight": false,
+    "price": 45.0,
+    "capacity": 3000,
+    "tags": [
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1035,
+    "name": "孔庙和国子监博物馆",
+    "city": "北京",
+    "category": "INDOOR",
+    "lat": 39.945,
+    "lng": 116.407,
+    "openTime": "08:30",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 30.0,
+    "capacity": 2000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1036,
+    "name": "上海自然博物馆",
+    "city": "上海",
+    "category": "INDOOR",
+    "lat": 31.236,
+    "lng": 121.458,
+    "openTime": "09:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 30.0,
+    "capacity": 6000,
+    "tags": [
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1037,
+    "name": "上海当代艺术博物馆",
+    "city": "上海",
+    "category": "INDOOR",
+    "lat": 31.191,
+    "lng": 121.487,
+    "openTime": "11:00",
+    "closeTime": "19:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 3000,
+    "tags": [
+      "摄影"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1038,
+    "name": "武康路",
+    "city": "上海",
+    "category": "OUTDOOR",
+    "lat": 31.207,
+    "lng": 121.436,
+    "openTime": "00:00",
+    "closeTime": "23:59",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 10000,
+    "tags": [
+      "摄影",
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1039,
+    "name": "西岸美术馆",
+    "city": "上海",
+    "category": "INDOOR",
+    "lat": 31.183,
+    "lng": 121.459,
+    "openTime": "10:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 3000,
+    "tags": [
+      "摄影"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1040,
+    "name": "上海图书馆东馆",
+    "city": "上海",
+    "category": "INDOOR",
+    "lat": 31.223,
+    "lng": 121.549,
+    "openTime": "09:00",
+    "closeTime": "20:30",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 3000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1041,
+    "name": "陆家嘴滨江大道",
+    "city": "上海",
+    "category": "OUTDOOR",
+    "lat": 31.239,
+    "lng": 121.503,
+    "openTime": "00:00",
+    "closeTime": "23:59",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 20000,
+    "tags": [
+      "摄影",
+      "夜生活"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1042,
+    "name": "上海海洋水族馆",
+    "city": "上海",
+    "category": "INDOOR",
+    "lat": 31.24,
+    "lng": 121.501,
+    "openTime": "09:00",
+    "closeTime": "21:00",
+    "crossMidnight": false,
+    "price": 155.0,
+    "capacity": 5000,
+    "tags": [
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1043,
+    "name": "金茂大厦观光厅",
+    "city": "上海",
+    "category": "INDOOR",
+    "lat": 31.237,
+    "lng": 121.502,
+    "openTime": "08:30",
+    "closeTime": "22:00",
+    "crossMidnight": false,
+    "price": 88.0,
+    "capacity": 3000,
+    "tags": [
+      "摄影"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1044,
+    "name": "思南公馆",
+    "city": "上海",
+    "category": "OUTDOOR",
+    "lat": 31.214,
+    "lng": 121.469,
+    "openTime": "10:00",
+    "closeTime": "22:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 6000,
+    "tags": [
+      "摄影",
+      "美食"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1045,
+    "name": "多伦路文化名人街",
+    "city": "上海",
+    "category": "OUTDOOR",
+    "lat": 31.262,
+    "lng": 121.478,
+    "openTime": "09:00",
+    "closeTime": "20:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 5000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1046,
+    "name": "鲁迅公园",
+    "city": "上海",
+    "category": "OUTDOOR",
+    "lat": 31.268,
+    "lng": 121.483,
+    "openTime": "06:00",
+    "closeTime": "21:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 10000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1047,
+    "name": "上海马戏城",
+    "city": "上海",
+    "category": "INDOOR",
+    "lat": 31.279,
+    "lng": 121.461,
+    "openTime": "10:00",
+    "closeTime": "21:00",
+    "crossMidnight": false,
+    "price": 200.0,
+    "capacity": 3000,
+    "tags": [
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1048,
+    "name": "枫泾古镇",
+    "city": "上海",
+    "category": "OUTDOOR",
+    "lat": 30.894,
+    "lng": 121.012,
+    "openTime": "08:30",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 8000,
+    "tags": [
+      "人文历史",
+      "美食"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1049,
+    "name": "广富林文化遗址",
+    "city": "上海",
+    "category": "INDOOR",
+    "lat": 31.037,
+    "lng": 121.227,
+    "openTime": "09:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 60.0,
+    "capacity": 6000,
+    "tags": [
+      "人文历史",
+      "摄影"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1050,
+    "name": "沙湾古镇",
+    "city": "广州",
+    "category": "OUTDOOR",
+    "lat": 22.902,
+    "lng": 113.401,
+    "openTime": "08:30",
+    "closeTime": "18:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 8000,
+    "tags": [
+      "人文历史",
+      "美食"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1051,
+    "name": "莲花山旅游区",
+    "city": "广州",
+    "category": "OUTDOOR",
+    "lat": 23.016,
+    "lng": 113.484,
+    "openTime": "08:00",
+    "closeTime": "18:00",
+    "crossMidnight": false,
+    "price": 54.0,
+    "capacity": 8000,
+    "tags": [
+      "自然风光"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1052,
+    "name": "华南植物园",
+    "city": "广州",
+    "category": "OUTDOOR",
+    "lat": 23.183,
+    "lng": 113.352,
+    "openTime": "07:30",
+    "closeTime": "17:30",
+    "crossMidnight": false,
+    "price": 20.0,
+    "capacity": 12000,
+    "tags": [
+      "自然风光",
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1053,
+    "name": "广州艺术博物院",
+    "city": "广州",
+    "category": "INDOOR",
+    "lat": 23.129,
+    "lng": 113.321,
+    "openTime": "09:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 3000,
+    "tags": [
+      "摄影"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1054,
+    "name": "太古汇",
+    "city": "广州",
+    "category": "OUTDOOR",
+    "lat": 23.135,
+    "lng": 113.322,
+    "openTime": "10:00",
+    "closeTime": "22:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 20000,
+    "tags": [
+      "美食",
+      "夜生活"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1055,
+    "name": "广东科学中心",
+    "city": "广州",
+    "category": "INDOOR",
+    "lat": 23.04,
+    "lng": 113.366,
+    "openTime": "09:30",
+    "closeTime": "16:30",
+    "crossMidnight": false,
+    "price": 60.0,
+    "capacity": 8000,
+    "tags": [
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1056,
+    "name": "南海神庙",
+    "city": "广州",
+    "category": "INDOOR",
+    "lat": 23.076,
+    "lng": 113.488,
+    "openTime": "09:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 10.0,
+    "capacity": 3000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1057,
+    "name": "深圳人才公园",
+    "city": "深圳",
+    "category": "OUTDOOR",
+    "lat": 22.52,
+    "lng": 113.943,
+    "openTime": "06:00",
+    "closeTime": "23:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 12000,
+    "tags": [
+      "摄影",
+      "夜生活"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1058,
+    "name": "海岸城",
+    "city": "深圳",
+    "category": "OUTDOOR",
+    "lat": 22.518,
+    "lng": 113.93,
+    "openTime": "10:00",
+    "closeTime": "22:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 15000,
+    "tags": [
+      "美食"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1059,
+    "name": "大鹏所城",
+    "city": "深圳",
+    "category": "OUTDOOR",
+    "lat": 22.593,
+    "lng": 114.494,
+    "openTime": "08:30",
+    "closeTime": "17:30",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 6000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1060,
+    "name": "较场尾",
+    "city": "深圳",
+    "category": "OUTDOOR",
+    "lat": 22.591,
+    "lng": 114.5,
+    "openTime": "00:00",
+    "closeTime": "23:59",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 8000,
+    "tags": [
+      "自然风光",
+      "夜生活"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1061,
+    "name": "深圳科学馆",
+    "city": "深圳",
+    "category": "INDOOR",
+    "lat": 22.546,
+    "lng": 114.089,
+    "openTime": "09:30",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 4000,
+    "tags": [
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1062,
+    "name": "观澜版画村",
+    "city": "深圳",
+    "category": "OUTDOOR",
+    "lat": 22.735,
+    "lng": 114.07,
+    "openTime": "09:00",
+    "closeTime": "18:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 4000,
+    "tags": [
+      "摄影",
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1063,
+    "name": "六和塔",
+    "city": "杭州",
+    "category": "INDOOR",
+    "lat": 30.195,
+    "lng": 120.127,
+    "openTime": "08:00",
+    "closeTime": "17:30",
+    "crossMidnight": false,
+    "price": 20.0,
+    "capacity": 3000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1064,
+    "name": "净慈寺",
+    "city": "杭州",
+    "category": "OUTDOOR",
+    "lat": 30.23,
+    "lng": 120.147,
+    "openTime": "06:30",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 10.0,
+    "capacity": 3000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1065,
+    "name": "虎跑公园",
+    "city": "杭州",
+    "category": "OUTDOOR",
+    "lat": 30.21,
+    "lng": 120.13,
+    "openTime": "06:00",
+    "closeTime": "18:00",
+    "crossMidnight": false,
+    "price": 15.0,
+    "capacity": 5000,
+    "tags": [
+      "自然风光"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1066,
+    "name": "浙江省科技馆",
+    "city": "杭州",
+    "category": "INDOOR",
+    "lat": 30.277,
+    "lng": 120.166,
+    "openTime": "09:00",
+    "closeTime": "16:30",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 3000,
+    "tags": [
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1067,
+    "name": "中国丝绸博物馆",
+    "city": "杭州",
+    "category": "INDOOR",
+    "lat": 30.226,
+    "lng": 120.143,
+    "openTime": "09:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 3000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1068,
+    "name": "中国美术学院象山校区",
+    "city": "杭州",
+    "category": "OUTDOOR",
+    "lat": 30.146,
+    "lng": 120.089,
+    "openTime": "09:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 3000,
+    "tags": [
+      "摄影"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1069,
+    "name": "小河直街",
+    "city": "杭州",
+    "category": "OUTDOOR",
+    "lat": 30.31,
+    "lng": 120.142,
+    "openTime": "09:00",
+    "closeTime": "22:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 5000,
+    "tags": [
+      "美食",
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1070,
+    "name": "拱宸桥",
+    "city": "杭州",
+    "category": "OUTDOOR",
+    "lat": 30.32,
+    "lng": 120.14,
+    "openTime": "00:00",
+    "closeTime": "23:59",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 6000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1071,
+    "name": "湘湖",
+    "city": "杭州",
+    "category": "OUTDOOR",
+    "lat": 30.148,
+    "lng": 120.223,
+    "openTime": "00:00",
+    "closeTime": "23:59",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 15000,
+    "tags": [
+      "自然风光"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1072,
+    "name": "超山风景区",
+    "city": "杭州",
+    "category": "OUTDOOR",
+    "lat": 30.41,
+    "lng": 120.21,
+    "openTime": "08:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 40.0,
+    "capacity": 6000,
+    "tags": [
+      "自然风光"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1073,
+    "name": "塘栖古镇",
+    "city": "杭州",
+    "category": "OUTDOOR",
+    "lat": 30.47,
+    "lng": 120.19,
+    "openTime": "08:30",
+    "closeTime": "21:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 8000,
+    "tags": [
+      "人文历史",
+      "美食"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1074,
+    "name": "杭州植物园",
+    "city": "杭州",
+    "category": "OUTDOOR",
+    "lat": 30.256,
+    "lng": 120.117,
+    "openTime": "07:00",
+    "closeTime": "17:30",
+    "crossMidnight": false,
+    "price": 10.0,
+    "capacity": 10000,
+    "tags": [
+      "自然风光",
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1075,
+    "name": "中华门瓮城",
+    "city": "南京",
+    "category": "INDOOR",
+    "lat": 32.009,
+    "lng": 118.777,
+    "openTime": "08:30",
+    "closeTime": "17:30",
+    "crossMidnight": false,
+    "price": 50.0,
+    "capacity": 3000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1076,
+    "name": "江宁织造博物馆",
+    "city": "南京",
+    "category": "INDOOR",
+    "lat": 32.046,
+    "lng": 118.792,
+    "openTime": "09:00",
+    "closeTime": "17:30",
+    "crossMidnight": false,
+    "price": 30.0,
+    "capacity": 2000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1077,
+    "name": "六朝博物馆",
+    "city": "南京",
+    "category": "INDOOR",
+    "lat": 32.043,
+    "lng": 118.789,
+    "openTime": "09:00",
+    "closeTime": "17:30",
+    "crossMidnight": false,
+    "price": 30.0,
+    "capacity": 2000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1078,
+    "name": "南京科技馆",
+    "city": "南京",
+    "category": "INDOOR",
+    "lat": 32.028,
+    "lng": 118.742,
+    "openTime": "09:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 4000,
+    "tags": [
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1079,
+    "name": "紫金山天文台",
+    "city": "南京",
+    "category": "OUTDOOR",
+    "lat": 32.067,
+    "lng": 118.833,
+    "openTime": "08:30",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 15.0,
+    "capacity": 2000,
+    "tags": [
+      "亲子",
+      "自然风光"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1080,
+    "name": "美龄宫",
+    "city": "南京",
+    "category": "INDOOR",
+    "lat": 32.047,
+    "lng": 118.848,
+    "openTime": "08:00",
+    "closeTime": "18:00",
+    "crossMidnight": false,
+    "price": 30.0,
+    "capacity": 2000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1081,
+    "name": "中山陵音乐台",
+    "city": "南京",
+    "category": "INDOOR",
+    "lat": 32.06,
+    "lng": 118.85,
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "crossMidnight": false,
+    "price": 10.0,
+    "capacity": 2000,
+    "tags": [
+      "人文历史",
+      "摄影"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1082,
+    "name": "浦口火车站",
+    "city": "南京",
+    "category": "OUTDOOR",
+    "lat": 32.09,
+    "lng": 118.717,
+    "openTime": "09:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 3000,
+    "tags": [
+      "摄影",
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1083,
+    "name": "颐和路公馆区",
+    "city": "南京",
+    "category": "OUTDOOR",
+    "lat": 32.066,
+    "lng": 118.773,
+    "openTime": "09:00",
+    "closeTime": "21:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 5000,
+    "tags": [
+      "摄影",
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1084,
+    "name": "高淳老街",
+    "city": "南京",
+    "category": "OUTDOOR",
+    "lat": 31.328,
+    "lng": 118.875,
+    "openTime": "08:30",
+    "closeTime": "17:30",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 6000,
+    "tags": [
+      "人文历史",
+      "美食"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1085,
+    "name": "沧浪亭",
+    "city": "苏州",
+    "category": "INDOOR",
+    "lat": 31.296,
+    "lng": 120.626,
+    "openTime": "07:30",
+    "closeTime": "17:30",
+    "crossMidnight": false,
+    "price": 20.0,
+    "capacity": 2000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1086,
+    "name": "耦园",
+    "city": "苏州",
+    "category": "INDOOR",
+    "lat": 31.316,
+    "lng": 120.635,
+    "openTime": "07:30",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 25.0,
+    "capacity": 1500,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1087,
+    "name": "苏州丝绸博物馆",
+    "city": "苏州",
+    "category": "INDOOR",
+    "lat": 31.319,
+    "lng": 120.617,
+    "openTime": "09:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 2000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1088,
+    "name": "苏州乐园森林世界",
+    "city": "苏州",
+    "category": "OUTDOOR",
+    "lat": 31.339,
+    "lng": 120.505,
+    "openTime": "09:00",
+    "closeTime": "21:00",
+    "crossMidnight": false,
+    "price": 220.0,
+    "capacity": 12000,
+    "tags": [
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1089,
+    "name": "木渎古镇",
+    "city": "苏州",
+    "category": "OUTDOOR",
+    "lat": 31.258,
+    "lng": 120.508,
+    "openTime": "08:30",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 8000,
+    "tags": [
+      "人文历史",
+      "美食"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1090,
+    "name": "东山景区",
+    "city": "苏州",
+    "category": "OUTDOOR",
+    "lat": 31.07,
+    "lng": 120.42,
+    "openTime": "08:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 60.0,
+    "capacity": 6000,
+    "tags": [
+      "自然风光"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1091,
+    "name": "武汉园博园",
+    "city": "武汉",
+    "category": "OUTDOOR",
+    "lat": 30.635,
+    "lng": 114.217,
+    "openTime": "09:00",
+    "closeTime": "17:30",
+    "crossMidnight": false,
+    "price": 60.0,
+    "capacity": 10000,
+    "tags": [
+      "亲子",
+      "自然风光"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1092,
+    "name": "武汉科技馆",
+    "city": "武汉",
+    "category": "INDOOR",
+    "lat": 30.607,
+    "lng": 114.303,
+    "openTime": "09:00",
+    "closeTime": "16:30",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 4000,
+    "tags": [
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1093,
+    "name": "汉口里",
+    "city": "武汉",
+    "category": "OUTDOOR",
+    "lat": 30.633,
+    "lng": 114.21,
+    "openTime": "10:00",
+    "closeTime": "22:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 8000,
+    "tags": [
+      "美食",
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1094,
+    "name": "武汉美术馆",
+    "city": "武汉",
+    "category": "INDOOR",
+    "lat": 30.585,
+    "lng": 114.29,
+    "openTime": "09:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 2000,
+    "tags": [
+      "摄影"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1095,
+    "name": "古德寺",
+    "city": "武汉",
+    "category": "OUTDOOR",
+    "lat": 30.625,
+    "lng": 114.316,
+    "openTime": "08:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 2000,
+    "tags": [
+      "人文历史",
+      "摄影"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1096,
+    "name": "木兰天池",
+    "city": "武汉",
+    "category": "OUTDOOR",
+    "lat": 31.09,
+    "lng": 114.28,
+    "openTime": "08:00",
+    "closeTime": "17:30",
+    "crossMidnight": false,
+    "price": 80.0,
+    "capacity": 6000,
+    "tags": [
+      "自然风光"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1097,
+    "name": "湖南第一师范旧址",
+    "city": "长沙",
+    "category": "INDOOR",
+    "lat": 28.183,
+    "lng": 112.977,
+    "openTime": "09:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 2000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1098,
+    "name": "长沙简牍博物馆",
+    "city": "长沙",
+    "category": "INDOOR",
+    "lat": 28.187,
+    "lng": 112.986,
+    "openTime": "09:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 2000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1099,
+    "name": "湖南大学",
+    "city": "长沙",
+    "category": "OUTDOOR",
+    "lat": 28.18,
+    "lng": 112.946,
+    "openTime": "00:00",
+    "closeTime": "23:59",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 8000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1100,
+    "name": "谢子龙影像艺术馆",
+    "city": "长沙",
+    "category": "INDOOR",
+    "lat": 28.142,
+    "lng": 112.93,
+    "openTime": "10:00",
+    "closeTime": "18:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 2000,
+    "tags": [
+      "摄影"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1101,
+    "name": "铜官窑古镇",
+    "city": "长沙",
+    "category": "OUTDOOR",
+    "lat": 28.446,
+    "lng": 112.756,
+    "openTime": "09:00",
+    "closeTime": "21:00",
+    "crossMidnight": false,
+    "price": 120.0,
+    "capacity": 10000,
+    "tags": [
+      "人文历史",
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1102,
+    "name": "石燕湖",
+    "city": "长沙",
+    "category": "OUTDOOR",
+    "lat": 28.04,
+    "lng": 113.08,
+    "openTime": "08:30",
+    "closeTime": "17:30",
+    "crossMidnight": false,
+    "price": 90.0,
+    "capacity": 8000,
+    "tags": [
+      "自然风光",
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1103,
+    "name": "四川博物院",
+    "city": "成都",
+    "category": "INDOOR",
+    "lat": 30.669,
+    "lng": 104.027,
+    "openTime": "09:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 4000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1104,
+    "name": "四川科技馆",
+    "city": "成都",
+    "category": "INDOOR",
+    "lat": 30.662,
+    "lng": 104.073,
+    "openTime": "09:00",
+    "closeTime": "16:30",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 4000,
+    "tags": [
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1105,
+    "name": "青羊宫",
+    "city": "成都",
+    "category": "INDOOR",
+    "lat": 30.662,
+    "lng": 104.039,
+    "openTime": "08:00",
+    "closeTime": "18:00",
+    "crossMidnight": false,
+    "price": 10.0,
+    "capacity": 3000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1106,
+    "name": "望江楼公园",
+    "city": "成都",
+    "category": "OUTDOOR",
+    "lat": 30.629,
+    "lng": 104.092,
+    "openTime": "06:00",
+    "closeTime": "21:00",
+    "crossMidnight": false,
+    "price": 20.0,
+    "capacity": 5000,
+    "tags": [
+      "人文历史",
+      "自然风光"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1107,
+    "name": "天府艺术公园",
+    "city": "成都",
+    "category": "OUTDOOR",
+    "lat": 30.706,
+    "lng": 104.036,
+    "openTime": "10:00",
+    "closeTime": "22:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 8000,
+    "tags": [
+      "摄影"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1108,
+    "name": "东安湖体育公园",
+    "city": "成都",
+    "category": "OUTDOOR",
+    "lat": 30.573,
+    "lng": 104.177,
+    "openTime": "09:00",
+    "closeTime": "22:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 10000,
+    "tags": [
+      "亲子",
+      "摄影"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1109,
+    "name": "街子古镇",
+    "city": "成都",
+    "category": "OUTDOOR",
+    "lat": 30.74,
+    "lng": 103.56,
+    "openTime": "08:30",
+    "closeTime": "18:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 8000,
+    "tags": [
+      "人文历史",
+      "美食"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1110,
+    "name": "平乐古镇",
+    "city": "成都",
+    "category": "OUTDOOR",
+    "lat": 30.33,
+    "lng": 103.19,
+    "openTime": "08:30",
+    "closeTime": "18:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 8000,
+    "tags": [
+      "人文历史",
+      "美食"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1111,
+    "name": "成都植物园",
+    "city": "成都",
+    "category": "OUTDOOR",
+    "lat": 30.748,
+    "lng": 104.148,
+    "openTime": "07:00",
+    "closeTime": "19:00",
+    "crossMidnight": false,
+    "price": 10.0,
+    "capacity": 8000,
+    "tags": [
+      "自然风光"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1112,
+    "name": "四川大学博物馆",
+    "city": "成都",
+    "category": "INDOOR",
+    "lat": 30.632,
+    "lng": 104.085,
+    "openTime": "09:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 2000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1113,
+    "name": "铁像寺水街",
+    "city": "成都",
+    "category": "OUTDOOR",
+    "lat": 30.564,
+    "lng": 104.048,
+    "openTime": "10:00",
+    "closeTime": "22:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 6000,
+    "tags": [
+      "美食",
+      "摄影"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1114,
+    "name": "龙泉山丹景台",
+    "city": "成都",
+    "category": "OUTDOOR",
+    "lat": 30.49,
+    "lng": 104.36,
+    "openTime": "09:00",
+    "closeTime": "18:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 6000,
+    "tags": [
+      "自然风光",
+      "摄影"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1115,
+    "name": "湖广会馆",
+    "city": "重庆",
+    "category": "INDOOR",
+    "lat": 29.557,
+    "lng": 106.586,
+    "openTime": "09:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 30.0,
+    "capacity": 3000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1116,
+    "name": "重庆科技馆",
+    "city": "重庆",
+    "category": "INDOOR",
+    "lat": 29.572,
+    "lng": 106.573,
+    "openTime": "09:30",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 4000,
+    "tags": [
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1117,
+    "name": "观音桥步行街",
+    "city": "重庆",
+    "category": "OUTDOOR",
+    "lat": 29.576,
+    "lng": 106.532,
+    "openTime": "10:00",
+    "closeTime": "22:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 30000,
+    "tags": [
+      "美食",
+      "夜生活"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1118,
+    "name": "弹子石老街",
+    "city": "重庆",
+    "category": "OUTDOOR",
+    "lat": 29.561,
+    "lng": 106.59,
+    "openTime": "10:00",
+    "closeTime": "22:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 8000,
+    "tags": [
+      "摄影",
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1119,
+    "name": "重庆自然博物馆",
+    "city": "重庆",
+    "category": "INDOOR",
+    "lat": 29.809,
+    "lng": 106.447,
+    "openTime": "09:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 4000,
+    "tags": [
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1120,
+    "name": "龚滩古镇",
+    "city": "重庆",
+    "category": "OUTDOOR",
+    "lat": 28.91,
+    "lng": 108.36,
+    "openTime": "08:00",
+    "closeTime": "18:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 6000,
+    "tags": [
+      "人文历史",
+      "自然风光"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1121,
+    "name": "金佛山",
+    "city": "重庆",
+    "category": "OUTDOOR",
+    "lat": 29.03,
+    "lng": 107.18,
+    "openTime": "08:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 100.0,
+    "capacity": 8000,
+    "tags": [
+      "自然风光"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1122,
+    "name": "南山植物园",
+    "city": "重庆",
+    "category": "OUTDOOR",
+    "lat": 29.53,
+    "lng": 106.62,
+    "openTime": "08:00",
+    "closeTime": "18:00",
+    "crossMidnight": false,
+    "price": 20.0,
+    "capacity": 8000,
+    "tags": [
+      "自然风光",
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1123,
+    "name": "厦门科技馆",
+    "city": "厦门",
+    "category": "INDOOR",
+    "lat": 24.487,
+    "lng": 118.177,
+    "openTime": "09:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 40.0,
+    "capacity": 4000,
+    "tags": [
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1124,
+    "name": "沙坡尾",
+    "city": "厦门",
+    "category": "OUTDOOR",
+    "lat": 24.446,
+    "lng": 118.074,
+    "openTime": "10:00",
+    "closeTime": "22:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 6000,
+    "tags": [
+      "摄影",
+      "美食"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1125,
+    "name": "厦门园博苑",
+    "city": "厦门",
+    "category": "OUTDOOR",
+    "lat": 24.59,
+    "lng": 118.06,
+    "openTime": "08:00",
+    "closeTime": "18:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 10000,
+    "tags": [
+      "自然风光",
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1126,
+    "name": "集美鳌园",
+    "city": "厦门",
+    "category": "INDOOR",
+    "lat": 24.57,
+    "lng": 118.1,
+    "openTime": "08:00",
+    "closeTime": "17:30",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 3000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1127,
+    "name": "同安北辰山",
+    "city": "厦门",
+    "category": "OUTDOOR",
+    "lat": 24.79,
+    "lng": 118.2,
+    "openTime": "08:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 30.0,
+    "capacity": 5000,
+    "tags": [
+      "自然风光"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1128,
+    "name": "厦门老院子",
+    "city": "厦门",
+    "category": "OUTDOOR",
+    "lat": 24.62,
+    "lng": 118.07,
+    "openTime": "09:00",
+    "closeTime": "18:00",
+    "crossMidnight": false,
+    "price": 120.0,
+    "capacity": 8000,
+    "tags": [
+      "人文历史",
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1129,
+    "name": "青岛山炮台遗址",
+    "city": "青岛",
+    "category": "INDOOR",
+    "lat": 36.07,
+    "lng": 120.34,
+    "openTime": "08:30",
+    "closeTime": "17:30",
+    "crossMidnight": false,
+    "price": 40.0,
+    "capacity": 2000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1130,
+    "name": "基督教堂",
+    "city": "青岛",
+    "category": "INDOOR",
+    "lat": 36.066,
+    "lng": 120.324,
+    "openTime": "08:30",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 10.0,
+    "capacity": 1500,
+    "tags": [
+      "人文历史",
+      "摄影"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1131,
+    "name": "天主教堂",
+    "city": "青岛",
+    "category": "INDOOR",
+    "lat": 36.067,
+    "lng": 120.32,
+    "openTime": "08:30",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 10.0,
+    "capacity": 2000,
+    "tags": [
+      "人文历史",
+      "摄影"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1132,
+    "name": "劈柴院",
+    "city": "青岛",
+    "category": "OUTDOOR",
+    "lat": 36.067,
+    "lng": 120.318,
+    "openTime": "10:00",
+    "closeTime": "22:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 8000,
+    "tags": [
+      "美食"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1133,
+    "name": "石老人观光园",
+    "city": "青岛",
+    "category": "OUTDOOR",
+    "lat": 36.096,
+    "lng": 120.47,
+    "openTime": "08:00",
+    "closeTime": "18:00",
+    "crossMidnight": false,
+    "price": 40.0,
+    "capacity": 6000,
+    "tags": [
+      "自然风光"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1134,
+    "name": "即墨古城",
+    "city": "青岛",
+    "category": "OUTDOOR",
+    "lat": 36.39,
+    "lng": 120.45,
+    "openTime": "09:00",
+    "closeTime": "21:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 10000,
+    "tags": [
+      "人文历史",
+      "美食"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1135,
+    "name": "云南大学",
+    "city": "昆明",
+    "category": "OUTDOOR",
+    "lat": 25.056,
+    "lng": 102.703,
+    "openTime": "08:00",
+    "closeTime": "18:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 6000,
+    "tags": [
+      "人文历史",
+      "摄影"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1136,
+    "name": "昆明植物园",
+    "city": "昆明",
+    "category": "OUTDOOR",
+    "lat": 25.14,
+    "lng": 102.74,
+    "openTime": "08:00",
+    "closeTime": "18:00",
+    "crossMidnight": false,
+    "price": 10.0,
+    "capacity": 6000,
+    "tags": [
+      "自然风光",
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1137,
+    "name": "七彩云南欢乐世界",
+    "city": "昆明",
+    "category": "OUTDOOR",
+    "lat": 24.83,
+    "lng": 102.76,
+    "openTime": "10:00",
+    "closeTime": "21:00",
+    "crossMidnight": false,
+    "price": 220.0,
+    "capacity": 12000,
+    "tags": [
+      "亲子"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1138,
+    "name": "抚仙湖",
+    "city": "昆明",
+    "category": "OUTDOOR",
+    "lat": 24.54,
+    "lng": 102.89,
+    "openTime": "00:00",
+    "closeTime": "23:59",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 15000,
+    "tags": [
+      "自然风光"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1139,
+    "name": "大理州博物馆",
+    "city": "大理",
+    "category": "INDOOR",
+    "lat": 25.6,
+    "lng": 100.24,
+    "openTime": "09:00",
+    "closeTime": "17:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 2000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1140,
+    "name": "小普陀",
+    "city": "大理",
+    "category": "OUTDOOR",
+    "lat": 25.76,
+    "lng": 100.26,
+    "openTime": "08:00",
+    "closeTime": "18:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 4000,
+    "tags": [
+      "自然风光"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1141,
+    "name": "洱海花海",
+    "city": "大理",
+    "category": "OUTDOOR",
+    "lat": 25.7,
+    "lng": 100.19,
+    "openTime": "08:30",
+    "closeTime": "18:30",
+    "crossMidnight": false,
+    "price": 60.0,
+    "capacity": 5000,
+    "tags": [
+      "摄影"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1142,
+    "name": "石宝山",
+    "city": "大理",
+    "category": "OUTDOOR",
+    "lat": 26.35,
+    "lng": 99.85,
+    "openTime": "08:30",
+    "closeTime": "17:30",
+    "crossMidnight": false,
+    "price": 50.0,
+    "capacity": 4000,
+    "tags": [
+      "人文历史",
+      "自然风光"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1143,
+    "name": "玉水寨",
+    "city": "丽江",
+    "category": "OUTDOOR",
+    "lat": 27.01,
+    "lng": 100.18,
+    "openTime": "08:00",
+    "closeTime": "18:00",
+    "crossMidnight": false,
+    "price": 50.0,
+    "capacity": 4000,
+    "tags": [
+      "自然风光",
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1144,
+    "name": "牦牛坪",
+    "city": "丽江",
+    "category": "OUTDOOR",
+    "lat": 27.14,
+    "lng": 100.22,
+    "openTime": "08:00",
+    "closeTime": "16:00",
+    "crossMidnight": false,
+    "price": 60.0,
+    "capacity": 3000,
+    "tags": [
+      "自然风光"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1145,
+    "name": "观音峡",
+    "city": "丽江",
+    "category": "OUTDOOR",
+    "lat": 26.87,
+    "lng": 100.28,
+    "openTime": "08:30",
+    "closeTime": "17:30",
+    "crossMidnight": false,
+    "price": 60.0,
+    "capacity": 4000,
+    "tags": [
+      "自然风光"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1146,
+    "name": "丽江金塔景区",
+    "city": "丽江",
+    "category": "OUTDOOR",
+    "lat": 26.86,
+    "lng": 100.25,
+    "openTime": "08:00",
+    "closeTime": "19:00",
+    "crossMidnight": false,
+    "price": 40.0,
+    "capacity": 3000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1147,
+    "name": "三亚国际免税城",
+    "city": "三亚",
+    "category": "OUTDOOR",
+    "lat": 18.4,
+    "lng": 109.74,
+    "openTime": "10:00",
+    "closeTime": "22:00",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 20000,
+    "tags": [
+      "美食",
+      "夜生活"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1148,
+    "name": "后海村",
+    "city": "三亚",
+    "category": "OUTDOOR",
+    "lat": 18.42,
+    "lng": 109.79,
+    "openTime": "00:00",
+    "closeTime": "23:59",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 6000,
+    "tags": [
+      "自然风光",
+      "夜生活"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1149,
+    "name": "崖州古城",
+    "city": "三亚",
+    "category": "INDOOR",
+    "lat": 18.35,
+    "lng": 109.17,
+    "openTime": "08:30",
+    "closeTime": "17:30",
+    "crossMidnight": false,
+    "price": 0.0,
+    "capacity": 3000,
+    "tags": [
+      "人文历史"
+    ],
+    "status": "PUBLISHED"
+  },
+  {
+    "id": 1150,
+    "name": "三亚水稻国家公园",
+    "city": "三亚",
+    "category": "OUTDOOR",
+    "lat": 18.41,
+    "lng": 109.63,
+    "openTime": "08:30",
+    "closeTime": "18:00",
+    "crossMidnight": false,
+    "price": 128.0,
+    "capacity": 8000,
+    "tags": [
+      "亲子",
+      "自然风光"
+    ],
+    "status": "PUBLISHED"
   }
 ]

@@ -22,10 +22,11 @@
                 aria-label="查看 {{ activity.poi_name }} 详情">
           <span class="activity-title">
             {{ activity.poi_name }}
+            {% if activity.must_visit %}<span class="chip chip-must">必去</span>{% endif %}
             {{ activity_badges(activity) }}
           </span>
           <span class="activity-meta">
-            {{ activity.category }} · ¥{{ "%.0f"|format(activity.cost) }}
+            {{ activity.category_label or activity.category }} · ¥{{ "%.0f"|format(activity.cost) }}
             {% if activity.travel_minutes %} · 通勤 {{ activity.travel_minutes }} 分钟{% endif %}
           </span>
           {% if activity.locked %}<span class="chip chip-lock">已锁定</span>{% endif %}

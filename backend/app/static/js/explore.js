@@ -1,6 +1,6 @@
-/* 地图选点页：Leaflet 打点 + 景点详情 + 勾选后直接生成行程。
-   数据由服务端以 JSON 内嵌（#poi-data），切城市时重新请 /api/pois，
-   因此断网也能用：点位、详情、生成都在本机完成。 */
+/* 地图选点页：Leaflet 打点 + 景点详情 + 勾选后直接生成行程 + 自己添加景点。
+   数据由服务端以 JSON 内嵌（#poi-data），切城市/增删景点时重新请 /api/pois，
+   因此断网也能用：点位、详情、生成都在本机完成（底图瓦片除外）。 */
 (function () {
   "use strict";
 
@@ -25,12 +25,50 @@
   const noteNode = document.getElementById("map-note");
   const citySelect = document.getElementById("city-select");
   const filtersNode = document.getElementById("explore-filters");
+  const addBtn = document.getElementById("add-poi");
+  const addHint = document.getElementById("add-hint");
+  const addDialog = document.getElementById("add-dialog");
+  const addForm = document.getElementById("add-form");
+  const addCoord = document.getElementById("add-coord");
+  const addStatus = document.getElementById("add-status");
+  const addName = document.getElementById("add-name");
 
   const picked = new Set();
   const markers = new Map();
   let currentFilter = "all";
   let currentKeyword = "";
   let currentDetailId = null;
+  let addMode = false;
+  let pendingPoint = null;
+
+  /* ---------------- 本地记住勾选（刷新/返回不丢） ---------------- */
+  function picksKey(name) {
+    return "smarttrip.explore.picks." + name;
+  }
+
+  function savePicks() {
+    try {
+      window.sessionStorage.setItem(picksKey(city), JSON.stringify(Array.from(picked)));
+    } catch (err) {
+      /* 隐私模式下 sessionStorage 可能不可写，记住与否不影响主流程 */
+    }
+  }
+
+  function restorePicks() {
+    let ids = [];
+    try {
+      ids = JSON.parse(window.sessionStorage.getItem(picksKey(city)) || "[]");
+    } catch (err) {
+      ids = [];
+    }
+    if (!Array.isArray(ids)) return;
+    const known = new Set(pois.map(function (poi) {
+      return poi.id;
+    }));
+    ids.forEach(function (id) {
+      if (known.has(id)) picked.add(id);
+    });
+  }
 
   /* ---------------- 地图 ---------------- */
   const map = L.map("poi-map", { scrollWheelZoom: false });
@@ -84,13 +122,14 @@
     visible.forEach(function (poi) {
       const marker = L.circleMarker([poi.lat, poi.lng], {
         radius: picked.has(poi.id) ? 10 : 7,
-        color: "#fff",
+        color: poi.custom ? "#a855f7" : "#fff",
         weight: 2,
         fillColor: picked.has(poi.id) ? "#f97316" : COLORS[poi.category] || "#2563eb",
         fillOpacity: 0.9,
       });
       marker.bindTooltip(poi.name, { direction: "top" });
       marker.on("click", function () {
+        if (addMode) return;
         openDetail(poi.id);
       });
       marker.addTo(map);
@@ -143,7 +182,14 @@
       main.innerHTML =
         '<span class="poi-item-name"></span>' +
         '<span class="poi-item-meta"></span>';
-      main.querySelector(".poi-item-name").textContent = poi.name;
+      const nameNode = main.querySelector(".poi-item-name");
+      nameNode.textContent = poi.name;
+      if (poi.custom) {
+        const badge = document.createElement("span");
+        badge.className = "poi-tag";
+        badge.textContent = "我加的";
+        nameNode.appendChild(badge);
+      }
       main.querySelector(".poi-item-meta").textContent =
         poi.category_label + " · " + priceText(poi) + " · " +
         poi.open_time + "–" + poi.close_time;
@@ -165,6 +211,18 @@
 
       item.appendChild(main);
       item.appendChild(label);
+      if (poi.custom) {
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "icon-btn poi-del";
+        del.title = "删除自己添加的这个景点";
+        del.setAttribute("aria-label", "删除 " + poi.name);
+        del.textContent = "✕";
+        del.addEventListener("click", function () {
+          removeCustom(poi);
+        });
+        item.appendChild(del);
+      }
       if (poi.id === currentDetailId) item.classList.add("is-active");
       listNode.appendChild(item);
     });
@@ -181,6 +239,7 @@
     detailName.textContent = poi.name;
     detailChips.innerHTML = "";
     const chips = [poi.category_label].concat(poi.tags || []);
+    if (poi.custom) chips.unshift("我加的");
     chips.forEach(function (text) {
       const chip = document.createElement("span");
       chip.className = "chip";
@@ -222,6 +281,7 @@
   function togglePick(poiId, on) {
     if (on) picked.add(poiId);
     else picked.delete(poiId);
+    savePicks();
     refreshPickedUi();
   }
 
@@ -251,6 +311,24 @@
   function setStatus(text, isError) {
     statusNode.textContent = text;
     statusNode.classList.toggle("status-error", Boolean(isError));
+  }
+
+  /* 统一带超时的 JSON 请求：网络卡住时给用户一句人话，而不是干等转圈。 */
+  function requestJson(url, options, timeoutMs) {
+    const controller = new AbortController();
+    const timer = window.setTimeout(function () {
+      controller.abort();
+    }, timeoutMs || 60000);
+    const config = Object.assign({ signal: controller.signal }, options || {});
+    return fetch(url, config)
+      .then(function (resp) {
+        return resp.json().then(function (data) {
+          return { status: resp.status, data: data };
+        });
+      })
+      .finally(function () {
+        window.clearTimeout(timer);
+      });
   }
 
   function generate() {
@@ -292,21 +370,21 @@
 
     generateBtn.disabled = true;
     setStatus("正在按你选的 " + picked.size + " 个景点排行程…", false);
-    fetch("/api/itineraries/generate", {
+    requestJson("/api/itineraries/generate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
-    })
-      .then(function (resp) {
-        return resp.json().then(function (data) {
-          return { status: resp.status, data: data };
-        });
-      })
+    }, 90000)
       .then(function (result) {
         if (result.data && result.data.code === "OK" && result.data.data.itineraries.length) {
-          const first = result.data.data.itineraries[0];
-          setStatus("已生成 " + result.data.data.itineraries.length + " 套方案，正在打开…", false);
+          const plans = result.data.data.itineraries;
+          const first = plans[0];
+          setStatus("已生成 " + plans.length + " 套方案，正在打开…", false);
           window.location.href = "/itineraries/" + first.id;
+          // 导航被拦截（或用户点了停止）时不要永远卡在「正在打开」
+          window.setTimeout(function () {
+            generateBtn.disabled = false;
+          }, 4000);
           return;
         }
         const message = (result.data && result.data.message) || "生成失败，请调整条件后重试";
@@ -316,35 +394,184 @@
         }).join("；") + "）" : message, true);
         generateBtn.disabled = false;
       })
-      .catch(function () {
-        setStatus("网络异常，生成请求没有发出去", true);
+      .catch(function (err) {
+        if (err && err.name === "AbortError") {
+          setStatus("生成超时了：可能是选择的景点太多，减少几个或减少天数再试", true);
+        } else {
+          setStatus("网络异常，生成请求没有发出去", true);
+        }
         generateBtn.disabled = false;
       });
   }
 
-  /* ---------------- 切城市 ---------------- */
+  /* ---------------- 切城市与刷新 ---------------- */
+  function applyPois(data) {
+    pois = data.data.items;
+    currentDetailId = null;
+    detailNode.hidden = true;
+    // 勾选里可能存在已被删掉的景点，按最新列表过滤一遍
+    const known = new Set(pois.map(function (poi) {
+      return poi.id;
+    }));
+    Array.from(picked).forEach(function (id) {
+      if (!known.has(id)) picked.delete(id);
+    });
+    savePicks();
+    refreshPickedUi();
+  }
+
   function loadCity(name) {
     setStatus("正在加载 " + name + " 的景点…", false);
-    fetch("/api/pois?city=" + encodeURIComponent(name))
-      .then(function (resp) {
-        return resp.json();
-      })
+    requestJson("/api/pois?city=" + encodeURIComponent(name), {}, 15000)
       .then(function (data) {
-        if (!data || data.code !== "OK") {
-          setStatus("加载失败：" + ((data && data.message) || "未知错误"), true);
+        if (!data || data.data.code !== "OK") {
+          setStatus("加载失败：" + ((data && data.data && data.data.message) || "未知错误"), true);
           return;
         }
         city = name;
-        pois = data.data.items;
         picked.clear();
-        currentDetailId = null;
-        detailNode.hidden = true;
-        refreshPickedUi();
+        applyPois(data.data);
         setStatus("", false);
+        renderMarkers(true);
         window.history.replaceState(null, "", "/explore?city=" + encodeURIComponent(name));
       })
       .catch(function () {
         setStatus("加载失败：网络异常", true);
+      });
+  }
+
+  function reloadCurrentCity() {
+    return requestJson("/api/pois?city=" + encodeURIComponent(city), {}, 15000).then(function (data) {
+      if (data && data.data.code === "OK") {
+        applyPois(data.data);
+        renderMarkers(false);
+      }
+    });
+  }
+
+  /* ---------------- 添加自己的景点 ---------------- */
+  function setAddMode(on) {
+    addMode = on;
+    addHint.hidden = !on;
+    addBtn.classList.toggle("is-active", on);
+    addBtn.textContent = on ? "点地图选位置…" : "＋ 添加景点";
+    document.getElementById("poi-map").classList.toggle("is-picking", on);
+    if (!on) {
+      pendingPoint = null;
+    }
+  }
+
+  map.on("click", function (event) {
+    if (!addMode) return;
+    pendingPoint = event.latlng;
+    addCoord.textContent = pendingPoint.lat.toFixed(5) + ", " + pendingPoint.lng.toFixed(5);
+    addStatus.textContent = "";
+    addName.value = "";
+    addForm.querySelectorAll('input[type="checkbox"]').forEach(function (box) {
+      box.checked = false;
+    });
+    addDialog.showModal();
+  });
+
+  addBtn.addEventListener("click", function () {
+    setAddMode(!addMode);
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && addMode) setAddMode(false);
+  });
+
+  function closeAddDialog() {
+    if (addDialog.open) addDialog.close();
+    setAddMode(false);
+  }
+
+  document.getElementById("add-cancel").addEventListener("click", closeAddDialog);
+  addDialog.addEventListener("cancel", function () {
+    setAddMode(false);
+  });
+
+  document.getElementById("add-save").addEventListener("click", function () {
+    if (!pendingPoint) {
+      setAddMode(true);
+      return;
+    }
+    const name = addName.value.trim();
+    if (!name) {
+      addStatus.textContent = "先给这个景点起个名字";
+      addName.focus();
+      return;
+    }
+    const tags = Array.from(addForm.querySelectorAll('input[type="checkbox"]:checked')).map(
+      function (box) {
+        return box.value;
+      }
+    );
+    const body = {
+      city: city,
+      name: name,
+      category: document.getElementById("add-category").value,
+      lat: pendingPoint.lat,
+      lng: pendingPoint.lng,
+      price: Number(document.getElementById("add-price").value) || 0,
+      durationMinutes: Number(document.getElementById("add-duration").value) || 90,
+      openTime: document.getElementById("add-open").value || "09:00",
+      closeTime: document.getElementById("add-close").value || "18:00",
+      tags: tags,
+      intro: document.getElementById("add-intro").value.trim(),
+    };
+    const saveBtn = document.getElementById("add-save");
+    saveBtn.disabled = true;
+    addStatus.textContent = "正在保存…";
+    requestJson("/api/pois/custom", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }, 20000)
+      .then(function (result) {
+        if (result.data && result.data.code === "OK") {
+          const created = result.data.data;
+          picked.add(created.id);
+          closeAddDialog();
+          return reloadCurrentCity().then(function () {
+            renderMarkers(false);
+            openDetail(created.id);
+            setStatus("已添加「" + created.name + "」，并放进想去清单", false);
+          });
+        }
+        const details = (result.data && result.data.details) || [];
+        addStatus.textContent =
+          (result.data && result.data.message) || "保存失败，请检查填写内容";
+        if (details.length) {
+          addStatus.textContent += "（" + details.map(function (d) {
+            return d.message || d.field;
+          }).join("；") + "）";
+        }
+      })
+      .catch(function (err) {
+        addStatus.textContent =
+          err && err.name === "AbortError" ? "保存超时了，稍后再试" : "网络异常，保存没有成功";
+      })
+      .finally(function () {
+        saveBtn.disabled = false;
+      });
+  });
+
+  function removeCustom(poi) {
+    if (!window.confirm("删除「" + poi.name + "」？已经生成的行程不受影响。")) return;
+    requestJson("/api/pois/custom/" + poi.id, { method: "DELETE" }, 15000)
+      .then(function (result) {
+        if (result.data && result.data.code === "OK") {
+          picked.delete(poi.id);
+          return reloadCurrentCity().then(function () {
+            renderMarkers(false);
+            setStatus("已删除「" + poi.name + "」", false);
+          });
+        }
+        setStatus((result.data && result.data.message) || "删除失败", true);
+      })
+      .catch(function () {
+        setStatus("网络异常，删除没有成功", true);
       });
   }
 
@@ -383,8 +610,21 @@
     loadCity(citySelect.value);
   });
 
+  // 从结果页按「返回」时浏览器常常直接复用内存里的页面（bfcache）：
+  // 按钮还停在上次「正在打开…」的按下状态，看起来就像卡死了。
+  // 这里把状态复位，勾选保留（sessionStorage 里也有一份）。
+  window.addEventListener("pageshow", function (event) {
+    if (!event.persisted) return;
+    setAddMode(false);
+    setStatus("", false);
+    generateBtn.disabled = picked.size === 0;
+    map.invalidateSize();
+  });
+
+  restorePicks();
   renderList();
   renderMarkers(true);
+  refreshPickedUi();
   // 让地图容器在布局稳定后再算一次尺寸，否则侧栏宽度变化时瓦片会留白
   window.setTimeout(function () {
     map.invalidateSize();

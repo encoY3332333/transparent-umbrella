@@ -203,7 +203,7 @@ class PlanService:
     ) -> Itinerary:
         itinerary = Itinerary(
             batch_id=batch_id,
-            title=draft.title,
+            title=_title_with_must(draft.title, requirement.must_visit),
             status=ItineraryStatus.PROPOSED,
             city=requirement.city,
             start_date=requirement.start_date,
@@ -214,6 +214,7 @@ class PlanService:
             total_minutes=draft.total_minutes,
             reasons_json=json.dumps(_reasons_payload(draft.reasons), ensure_ascii=False),
             degraded_json=json.dumps(list(ctx.degraded_sources), ensure_ascii=False),
+            must_visit_json=json.dumps(sorted(requirement.must_visit), ensure_ascii=False),
         )
 
         for day_index in range(requirement.days):
@@ -268,6 +269,18 @@ def ctx_pois(ctx: PlanContext, requirement: Requirement) -> list[Poi]:
 
 def _reasons_payload(reasons: tuple[Reason, ...]) -> list[dict[str, str]]:
     return [{"text": r.text, "basis": r.basis} for r in reasons]
+
+
+def _title_with_must(title: str, must_visit: tuple[int, ...]) -> str:
+    """用户点名必去时，标题直接说清楚「这是按你选的景点排的」。
+
+    没有这段前缀时，地图选点生成出来的方案和「默认推荐线」在页面上长得一样，
+    用户会以为自己的选择没生效（实际生效了，只是看不出来）。
+    """
+    if not must_visit:
+        return title[:120]
+    prefix = f"按你选的 {len(must_visit)} 个景点 · "
+    return (prefix + title)[:120]
 
 
 __all__ = [
