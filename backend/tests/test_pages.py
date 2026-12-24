@@ -15,8 +15,8 @@ def test_index_renders_html(client: TestClient) -> None:
     assert response.headers["content-type"].startswith("text/html")
     body = response.text
     assert "SmartTrip" in body
-    # 首页是产品首页，不是 Issue #1 的工程骨架页
-    assert "开始生成行程" in body
+    # 首页是产品首页，不是 Issue #1 的工程骨架页；主入口是「地图选点」
+    assert "在地图上挑景点" in body
     assert "工程骨架" not in body
 
 
@@ -52,3 +52,24 @@ def test_unknown_path_returns_unified_error_body(client: TestClient) -> None:
     assert body["code"] == "NOT_FOUND"
     assert body["message"]
     assert body["traceId"]
+
+def test_explore_page_renders_city_pois(client: TestClient) -> None:
+    response = client.get("/explore")
+
+    assert response.status_code == 200
+    body = response.text
+    assert "地图选点" in body
+    # 首屏把整座城的景点以 JSON 内嵌，断网也能浏览与生成
+    assert 'id="poi-data"' in body
+    assert "兵马俑" in body
+    assert "陕西历史博物馆" in body
+    # Leaflet 走本地 vendor，不允许 CDN
+    assert "/static/vendor/leaflet/leaflet.js" in body
+    assert "unpkg.com" not in body
+
+
+def test_explore_page_falls_back_to_supported_city(client: TestClient) -> None:
+    response = client.get("/explore", params={"city": "拉萨"})
+
+    assert response.status_code == 200
+    assert 'value="西安" selected' in response.text

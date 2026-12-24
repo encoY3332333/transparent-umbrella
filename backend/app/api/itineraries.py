@@ -35,6 +35,7 @@ from app.models.itinerary import Itinerary, ItineraryDay
 from app.schemas.common import ApiResponse
 from app.schemas.itinerary import (
     ActivityOut,
+    AdjustRequest,
     BudgetSummaryOut,
     ConflictOut,
     GenerateRequest,
@@ -44,6 +45,7 @@ from app.schemas.itinerary import (
     ReductionStepOut,
     hhmm,
 )
+from app.services.adjust_service import apply_adjustment
 from app.services.plan_service import PlanService
 from app.services.poi_repository import PoiRepository, available_cities, resolve_poi_refs
 from app.services.strategy_service import StrategyService
@@ -332,6 +334,33 @@ def get_itinerary(itinerary_id: int, session: DbDep) -> ApiResponse[ItineraryOut
     if not rows:
         raise BusinessError(ErrorCode.NOT_FOUND, message="行程不存在或已被删除")
     return ApiResponse.ok(_to_out(rows[0], []))
+
+
+@router.post(
+    "/itineraries/{itinerary_id}/adjust",
+    response_model=ApiResponse[ItineraryOut],
+    summary="保存行程调整（排序 / 删除 / 替换 / 锁定）",
+)
+def adjust_itinerary(
+    itinerary_id: int, payload: AdjustRequest, session: DbDep
+) -> ApiResponse[ItineraryOut]:
+    """UC-05 的保存动作：把调整页上的顺序、删除、替换、锁定写回行程。
+
+    返回保存后的完整行程（含重排后的时间轴与四类费用），页面据此刷新，
+    不再出现「本地调整不提交」这种只能看不能存的假交互。
+    """
+    rows = _load(session, [itinerary_id])
+    if not rows:
+        raise BusinessError(ErrorCode.NOT_FOUND, message="行程不存在或已被删除")
+    itinerary = rows[0]
+    city_pois = PoiRepository().read_pois(session, itinerary.city)
+    apply_adjustment(session, itinerary, payload, city_pois)
+    session.commit()
+    # 同一 session 里 day_plans / activities 的集合已经加载过，提交后仍是旧顺序；
+    # 全部过期再查一次，返回的才是数据库里按新 start_minute 排好的时间轴。
+    session.expire_all()
+    refreshed = _load(session, [itinerary_id])
+    return ApiResponse.ok(_to_out(refreshed[0], []))
 
 
 def _form_to_payload(form: object) -> dict[str, object]:

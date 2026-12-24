@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% block title %}地图选点{% endblock %}
+
+{% block head %}
+{# Leaflet 走本地 vendor，答辩现场断网也能打点；底图瓦片联网时才加载 #}
+<link rel="stylesheet" href="{{ url_for('static', path='vendor/leaflet/leaflet.css') }}">
+<script src="{{ url_for('static', path='vendor/leaflet/leaflet.js') }}" defer></script>
+<script src="{{ url_for('static', path='js/explore.js') }}" defer></script>
+{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">UC-02 · EXPLORE ON MAP</p>
+  <h1>在地图上挑景点，直接生成行程</h1>
+  <p class="lede">
+    先看清这座城市有什么：地图上打好的点位、点开就有的景点介绍、门票和开放时间。
+    勾选想去的几个，系统按你选的景点排一套能走完的行程——必去项一定排进去，不会悄悄漏掉。
+  </p>
+</section>
+
+<form class="explore-controls" id="explore-controls" onsubmit="return false">
+  <label class="field">
+    <span>城市</span>
+    <select id="city-select">
+      {% for name in cities %}
+      <option value="{{ name }}" {% if name == city %}selected{% endif %}>{{ name }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label class="field">
+    <span>开始日期</span>
+    <input type="date" id="start-date" value="{{ default_start }}">
+  </label>
+  <label class="field">
+    <span>天数</span>
+    <select id="days">
+      {% for n in [2, 3, 4, 5] %}
+      <option value="{{ n }}" {% if n == 4 %}selected{% endif %}>{{ n }} 天</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label class="field">
+    <span>总预算（元）</span>
+    <input type="number" id="budget" value="6000" min="100" step="100">
+  </label>
+  <label class="field">
+    <span>人数</span>
+    <input type="number" id="people" value="2" min="1" max="20">
+  </label>
+</form>
+
+<div class="explore-filters" id="explore-filters" role="group" aria-label="筛选景点">
+  <button type="button" class="chip-btn is-active" data-filter="all">全部</button>
+  <button type="button" class="chip-btn" data-filter="INDOOR">室内</button>
+  <button type="button" class="chip-btn" data-filter="OUTDOOR">户外</button>
+  {% for tag in tags %}
+  <button type="button" class="chip-btn" data-filter="tag:{{ tag }}">{{ tag }}</button>
+  {% endfor %}
+</div>
+
+<div class="explore-layout">
+  <section class="explore-map-panel" aria-label="景点地图">
+    <div id="poi-map" class="leaflet-map explore-map" role="application" aria-label="城市景点地图"></div>
+    <p class="muted map-note" id="map-note">
+      点位与信息来自课程演示数据；底图瓦片需要联网，离线时只显示点位与相对位置。
+    </p>
+  </section>
+
+  <aside class="explore-side">
+    <div class="explore-side-head">
+      <strong id="poi-count">{{ pois|length }} 个景点</strong>
+      <input type="search" id="poi-search" placeholder="搜索景点名称" aria-label="搜索景点名称">
+    </div>
+    <ul class="poi-list" id="poi-list" aria-label="景点列表"></ul>
+
+    <article class="poi-detail" id="poi-detail" hidden aria-live="polite">
+      <header class="poi-detail-head">
+        <h2 id="detail-name">—</h2>
+        <button type="button" class="icon-btn" id="detail-close" aria-label="关闭">✕</button>
+      </header>
+      <div class="chips" id="detail-chips"></div>
+      <dl class="kv kv-compact" id="detail-kv"></dl>
+      <p class="poi-intro" id="detail-intro"></p>
+      <button type="button" class="btn" id="detail-pick">加入想去</button>
+    </article>
+  </aside>
+</div>
+
+<div class="explore-bar">
+  <div>
+    已选 <strong id="picked-count">0</strong> 个景点
+    <span class="muted" id="picked-names"></span>
+  </div>
+  <div class="row">
+    <span class="muted" id="gen-status" role="status"></span>
+    <button type="button" class="btn" id="generate" disabled>用这些景点生成行程</button>
+  </div>
+</div>
+
+<script type="application/json" id="poi-data">{{ poi_payload | safe }}</script>
+{% endblock %}

@@ -6,6 +6,8 @@ HTMX 的局部刷新也走 `/api/**` 或本模块的片段路由，前端不再�
 
 from __future__ import annotations
 
+import json
+
 from datetime import date, timedelta
 from typing import Any
 
@@ -25,9 +27,11 @@ from app.schemas.condition import ConditionValidationOut, TravelConditionIn
 from app.schemas.feedback import ALLOWED_TAGS
 from app.schemas.itinerary import ItineraryOut, hhmm
 from app.services.condition_service import validate_condition
+from app.services.poi_catalog import category_label, poi_card
 from app.services.poi_repository import (
     PoiRepository,
     available_cities,
+    normalize_city,
     seed_poi_count,
 )
 from app.services.share_service import ShareService
@@ -86,6 +90,47 @@ def index(request: Request) -> HTMLResponse:
             city_count=len(cities),
             city_preview=preview,
             poi_count=seed_poi_count(),
+        ),
+    )
+
+
+# 筛选按钮的固定顺序：与 seed 数据里的标签集合一致，顺序写死避免每城顺序不同
+EXPLORE_TAG_ORDER: tuple[str, ...] = ("人文历史", "自然风光", "美食", "夜生活", "摄影", "亲子")
+
+
+@router.get("/explore", response_class=HTMLResponse)
+def explore(request: Request, session: DbDep, city: str | None = None) -> HTMLResponse:
+    """地图选点页：先看这座城有什么，勾选后按所选景点生成行程。
+
+    首屏由服务端把整座城的景点（含坐标、开放时间、门票、简介）以 JSON 内嵌，
+    所以断网也能浏览与生成；切城市时前端再请 `/api/pois`。
+    """
+    templates: Jinja2Templates = request.app.state.templates
+    cities = available_cities()
+    target = city if city and normalize_city(str(city)) in {normalize_city(c) for c in cities} else cities[0]
+    pois = PoiRepository().read_pois(session, target)
+    cards = [poi_card(p) for p in sorted(pois, key=lambda p: (p.category, p.id))]
+    # 渲染完就读的那一批卡片会连带把 session 里的只读事务挂着，
+    # 明确结束它，避免影响后面同样请求里的写路径（与 generate 的处理一致）
+    if session.in_transaction():
+        session.rollback()
+    tags = [tag for tag in EXPLORE_TAG_ORDER if any(tag in card["tags"] for card in cards)]
+    # 内嵌 JSON 用 ensure_ascii=False：中文直接可读，体积也小；
+    # `</` 转义掉，避免景点名里出现 `</script>` 把脚本标签提前闭合。
+    poi_payload = json.dumps({"city": target, "pois": cards}, ensure_ascii=False).replace(
+        "</", "<\\/"
+    )
+    return templates.TemplateResponse(
+        request,
+        "explore.html",
+        _context(
+            request,
+            cities=cities,
+            city=target,
+            pois=cards,
+            poi_payload=poi_payload,
+            tags=tags,
+            default_start=(date.today() + timedelta(days=7)).isoformat(),
         ),
     )
 
@@ -577,9 +622,11 @@ def adjustment_page(
                 "activities": [
                     {
                         "id": activity.id,
+                        "poi_id": activity.poi_id,
                         "time": hhmm(activity.start_minute),
                         "name": activity.poi_name,
                         "category": activity.category,
+                        "category_label": category_label(activity.category),
                         "cost": activity.price,
                         "locked": activity.locked,
                     }

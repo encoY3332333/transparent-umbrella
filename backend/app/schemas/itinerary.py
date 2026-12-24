@@ -218,3 +218,38 @@ class GenerateResponse(BaseModel):
 def _field(name: str, reason: str) -> FieldError:
     """`BusinessError.details` 的元素，前端据此标红具体输入框。"""
     return FieldError(field=name, reason=reason)
+
+
+class AdjustActivityIn(BaseModel):
+    """调整请求里的一个活动。
+
+    `poi_id` 只在「替换」时传：前端把用户选的候选景点带上来，
+    服务端据此改 `poi_id/poi_name/category/price`，其余字段（时长、通勤）沿用原活动。
+    """
+
+    model_config = _camel()
+
+    id: int = Field(description="活动 id，必须属于该行程")
+    poi_id: int | None = Field(default=None, description="替换成的景点 id；不传表示不变")
+    locked: bool = Field(default=False, description="是否锁定（锁定后重排保持原位）")
+
+
+class AdjustDayIn(BaseModel):
+    """一天的新顺序：`activities` 的数组顺序即调整后的游览顺序。"""
+
+    model_config = _camel()
+
+    day_index: int = Field(ge=0, description="第几天，从 0 开始")
+    activities: list[AdjustActivityIn] = Field(default_factory=list)
+
+
+class AdjustRequest(BaseModel):
+    """`POST /api/itineraries/{id}/adjust` 的请求体。
+
+    整棵树一起提交（而不是逐个「上移/下移」指令）：前端已经有一份完整的本地排序，
+    提交整棵树语义最直接，也天然支持「删掉某个活动」——没出现在请求里的活动即删除。
+    """
+
+    model_config = _camel()
+
+    days: list[AdjustDayIn] = Field(min_length=1, description="按天给出新的活动顺序")

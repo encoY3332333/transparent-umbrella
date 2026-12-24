@@ -159,3 +159,15 @@ def test_resolve_poi_refs_prefers_exact_name_then_unique_contains() -> None:
 
     with pytest.raises(BusinessError):
         resolve_poi_refs(["塔"], [], field="mustVisit")
+
+def test_pois_carry_map_fields(client: TestClient) -> None:
+    body = client.get("/api/pois", params={"city": "西安"}).json()["data"]
+    first = body["items"][0]
+
+    # 地图页需要坐标、开放时间、建议时长与一句介绍
+    assert first["lat"] and first["lng"]
+    assert first["open_time"] and first["close_time"]
+    assert first["duration_minutes"] >= 30
+    assert first["category_label"] in ("室内", "户外")
+    assert first["intro"]
+    assert first["free"] is (first["price"] <= 0)
