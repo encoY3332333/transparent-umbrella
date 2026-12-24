@@ -350,6 +350,14 @@ def _form_to_payload(form: object) -> dict[str, object]:
         if getlist is not None and key == "preferenceTags":
             data[key] = [v for v in getlist(key) if v]
             continue
+        if key in ("mustVisit", "avoidPOI"):
+            # 页面上是一个输入框，用户用逗号/顿号/空格分隔，可能填名称也可能填 id
+            raw = str(form[key])  # type: ignore[index]
+            parts = [part.strip() for part in raw.replace("、", ",").replace("，", ",").split(",")]
+            values = [part for part in parts if part]
+            if values:
+                data[key] = values
+            continue
         raw = form[key]  # type: ignore[index]
         if isinstance(raw, str) and not raw.strip():
             continue
