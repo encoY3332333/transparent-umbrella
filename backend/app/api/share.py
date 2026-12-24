@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime, time, timedelta
-from zoneinfo import ZoneInfo
+from datetime import datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Request, Response
 from sqlalchemy import select
@@ -23,7 +23,13 @@ from app.services.share_service import ShareService
 
 router = APIRouter(tags=["share"])
 
-CST = ZoneInfo("Asia/Shanghai")
+# Windows 不自带 IANA 时区库，未装 tzdata 包时 ZoneInfo("Asia/Shanghai") 会抛
+# ZoneInfoNotFoundError 并让整个应用在导入阶段挂掉；这里退回固定 UTC+8
+# （中国不实行夏令时，两者等价），保证免安装包与任意开发机都能正常启动。
+try:
+    CST = ZoneInfo("Asia/Shanghai")
+except (ZoneInfoNotFoundError, KeyError, OSError):
+    CST = timezone(timedelta(hours=8), name="Asia/Shanghai")
 
 
 def _get_itinerary(session: Session, itinerary_id: int) -> Itinerary:

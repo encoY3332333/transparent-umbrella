@@ -49,11 +49,17 @@ class SelectorAdapter:
     def select(self, requirement: Requirement, pois: list[object]) -> list[Candidate]:
         from app.engine.selector import SelectionCriteria
 
+        # 候选下限不能比「这个城市实际有多少景点、扣掉必避之后还剩多少」更严：
+        # 每城演示数据 20 条，用户避掉一个就会被判「景点不足」，属于把数据量
+        # 限制误当成用户错误。
+        avoid = set(requirement.avoid_poi)
+        usable = sum(1 for poi in pois if getattr(poi, "id", None) not in avoid)
         criteria = SelectionCriteria(
             city=requirement.city,
             preference_tags=requirement.preference_tags,
             must_visit=requirement.must_visit,
             avoid_poi=requirement.avoid_poi,
+            min_candidates=max(1, min(20, usable)),
         )
         selected = self._inner.select(criteria, pois)  # type: ignore[attr-defined]
         return [Candidate(poi=poi) for poi in selected]

@@ -6,6 +6,8 @@ HTMX 的局部刷新也走 `/api/**` 或本模块的片段路由，前端不再�
 
 from __future__ import annotations
 
+import json
+
 from datetime import date, timedelta
 from typing import Any
 
@@ -15,7 +17,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 from sqlalchemy import select
 
-from app.api.itineraries import _load, _to_out
+from app.api.itineraries import _load, _must_visit_ids, _to_out
 from app.core.config import get_settings
 from app.core.deps import DbDep, OptionalTouristDep
 from app.core.errors import BusinessError, ErrorCode
@@ -25,7 +27,14 @@ from app.schemas.condition import ConditionValidationOut, TravelConditionIn
 from app.schemas.feedback import ALLOWED_TAGS
 from app.schemas.itinerary import ItineraryOut, hhmm
 from app.services.condition_service import validate_condition
-from app.services.poi_repository import PoiRepository
+from app.services.poi_catalog import category_label, poi_card
+from app.services.poi_repository import (
+    PoiRepository,
+    available_cities,
+    normalize_city,
+    poi_count_range,
+    seed_poi_count,
+)
 from app.services.share_service import ShareService
 from app.services.strategy_service import StrategyService
 
@@ -64,12 +73,69 @@ def _context(request: Request, **extra: Any) -> dict[str, Any]:
 
 @router.get("/", response_class=HTMLResponse)
 def index(request: Request) -> HTMLResponse:
-    """首页：展示工程骨架状态与两个运行时检查入口。"""
+    """首页：产品介绍与三步主链路入口。
+
+    首页曾经是 Issue #1 的「工程骨架」页，答辩第一眼看到的是 HTMX demo，
+    与产品无关；这里改成真实首页，同时把演示城市范围写在明面上——
+    用户填了不支持的城市时，先在这里就能看到范围。
+    """
     templates: Jinja2Templates = request.app.state.templates
+    cities = available_cities()
+    preview = "、".join(cities[:6]) + ("等" if len(cities) > 6 else "")
+    min_per_city, max_per_city = poi_count_range()
     return templates.TemplateResponse(
         request,
         "index.html",
-        _context(request, offline=True),
+        _context(
+            request,
+            offline=True,
+            city_count=len(cities),
+            city_preview=preview,
+            poi_count=seed_poi_count(),
+            poi_min=min_per_city,
+            poi_max=max_per_city,
+        ),
+    )
+
+
+# 筛选按钮的固定顺序：与 seed 数据里的标签集合一致，顺序写死避免每城顺序不同
+EXPLORE_TAG_ORDER: tuple[str, ...] = ("人文历史", "自然风光", "美食", "夜生活", "摄影", "亲子")
+
+
+@router.get("/explore", response_class=HTMLResponse)
+def explore(request: Request, session: DbDep, city: str | None = None) -> HTMLResponse:
+    """地图选点页：先看这座城有什么，勾选后按所选景点生成行程。
+
+    首屏由服务端把整座城的景点（含坐标、开放时间、门票、简介）以 JSON 内嵌，
+    所以断网也能浏览与生成；切城市时前端再请 `/api/pois`。
+    """
+    templates: Jinja2Templates = request.app.state.templates
+    cities = available_cities()
+    target = city if city and normalize_city(str(city)) in {normalize_city(c) for c in cities} else cities[0]
+    pois = PoiRepository().read_pois(session, target)
+    cards = [poi_card(p) for p in sorted(pois, key=lambda p: (p.category, p.id))]
+    # 渲染完就读的那一批卡片会连带把 session 里的只读事务挂着，
+    # 明确结束它，避免影响后面同样请求里的写路径（与 generate 的处理一致）
+    if session.in_transaction():
+        session.rollback()
+    tags = [tag for tag in EXPLORE_TAG_ORDER if any(tag in card["tags"] for card in cards)]
+    # 内嵌 JSON 用 ensure_ascii=False：中文直接可读，体积也小；
+    # `</` 转义掉，避免景点名里出现 `</script>` 把脚本标签提前闭合。
+    poi_payload = json.dumps({"city": target, "pois": cards}, ensure_ascii=False).replace(
+        "</", "<\\/"
+    )
+    return templates.TemplateResponse(
+        request,
+        "explore.html",
+        _context(
+            request,
+            cities=cities,
+            city=target,
+            pois=cards,
+            poi_payload=poi_payload,
+            tags=tags,
+            default_start=(date.today() + timedelta(days=7)).isoformat(),
+        ),
     )
 
 
@@ -215,9 +281,11 @@ def _detail_context(session: Any, itinerary_id: int) -> dict[str, Any]:
     rows = _load(session, [itinerary_id])
     if not rows:
         raise BusinessError(ErrorCode.NOT_FOUND, message="行程不存在或已被删除")
-    out = _to_out(rows[0], [])
+    itinerary = rows[0]
+    out = _to_out(itinerary, [])
     budget_rows, budget_gradient = _budget_context(out)
     map_points, map_segments, map_available = _map_context(session, out)
+    must_scheduled, must_missing = _must_visit_context(session, itinerary, out)
     return {
         "itinerary": out,
         "budget_rows": budget_rows,
@@ -225,12 +293,47 @@ def _detail_context(session: Any, itinerary_id: int) -> dict[str, Any]:
         "map_points": map_points,
         "map_segments": map_segments,
         "map_available": map_available,
+        "must_scheduled": must_scheduled,
+        "must_missing": must_missing,
         "status_labels": {
             "PROPOSED": "待确认",
             "ADJUSTED": "已调整",
             "CONFIRMED": "已确认",
         },
     }
+
+
+def _must_visit_context(
+    session: Any, itinerary: Itinerary, out: ItineraryOut
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """用户点名的必去景点落到了哪一天，以及哪些没排进去。
+
+    「勾了景点但结果看起来跟默认路线一样」是地图选点最容易被误解的地方：
+    真实情况是排进去了，但页面上没有任何标记。这里把「排进哪一天几点」
+    和「没排进去的原因入口」都算好，模板直接渲染成一条说明。
+    """
+    must_ids = _must_visit_ids(itinerary)
+    if not must_ids:
+        return [], []
+
+    placed: dict[int, tuple[int, str, str]] = {}
+    for day in out.days:
+        for activity in day.activities:
+            if activity.poi_id in must_ids and activity.poi_id not in placed:
+                placed[activity.poi_id] = (day.day_no, activity.start_time, activity.poi_name)
+
+    names = {poi.id: poi.name for poi in PoiRepository().read_pois(session, out.city)}
+    scheduled = [
+        {
+            "poi_id": poi_id,
+            "name": info[2],
+            "day_no": info[0],
+            "time": info[1],
+        }
+        for poi_id, info in sorted(placed.items(), key=lambda item: (item[1][0], item[1][1]))
+    ]
+    missing = [names.get(poi_id, f"景点 {poi_id}") for poi_id in sorted(must_ids - set(placed))]
+    return scheduled, missing
 
 
 @router.get("/login", response_class=HTMLResponse)
@@ -401,7 +504,12 @@ def shared_itinerary_page(request: Request, token: str, session: DbDep) -> HTMLR
 
 
 @router.get("/itineraries/{itinerary_id}", response_class=HTMLResponse)
-def itinerary_detail(request: Request, itinerary_id: int, session: DbDep) -> HTMLResponse:
+def itinerary_detail(
+    request: Request,
+    itinerary_id: int,
+    session: DbDep,
+    tourist: OptionalTouristDep,
+) -> HTMLResponse:
     """行程结果页（UC-04 / Issue #8）。
 
     双视图（时间轴 / 地图）都由服务端一次性下发，Alpine 只切 `display`，
@@ -421,7 +529,7 @@ def itinerary_detail(request: Request, itinerary_id: int, session: DbDep) -> HTM
     return templates.TemplateResponse(
         request,
         "itinerary/detail.html",
-        _context(request, **context),
+        _context(request, tourist=tourist, **context),
     )
 
 
@@ -521,83 +629,58 @@ def activity_drawer(
 
 
 @router.get("/itineraries/{itinerary_id}/adjust", response_class=HTMLResponse)
-def adjustment_page(request: Request, itinerary_id: int) -> HTMLResponse:
-    """行程调整页骨架（UC-05）。
+def adjustment_page(
+    request: Request, itinerary_id: int, session: DbDep
+) -> HTMLResponse:
+    """行程调整页（UC-05）。
 
-    当前使用 mock 行程，先把页面结构与交互占位跑通；
-    等 #8 的行程详情接口落地后，把 mock 替换为 service 查询即可。
+    数据来自真实行程（UC-04 落库结果），不再使用写死的示例——
+    「调整页显示的是别的城市的假行程」是现场演示最容易被问住的地方。
     """
     templates: Jinja2Templates = request.app.state.templates
-    mock_itinerary = {
-        "id": itinerary_id,
-        "title": "杭州 → 西安 4 日行程",
-        "budget": 6000,
-        "estimated_cost": 5680,
+    itinerary = session.get(Itinerary, itinerary_id)
+    if itinerary is None:
+        return templates.TemplateResponse(
+            request,
+            "itinerary/adjust_missing.html",
+            _context(request, itinerary_id=itinerary_id),
+            status_code=404,
+        )
+
+    # 预计花费必须与结果页同源（四类合计），否则同一个行程在详情页显示
+    # ¥3255、进调整页变 ¥375。这里直接复用详情页的 `_to_out` 口径。
+    estimated = _to_out(itinerary, []).budget_summary.total
+    payload = {
+        "id": itinerary.id,
+        "title": itinerary.title,
+        "city": itinerary.city,
+        "budget": itinerary.budget,
+        "estimated_cost": estimated,
         "days": [
             {
-                "day": 1,
-                "date": "2026-12-01",
+                "day": day.day_index + 1,
+                "date": day.day_date.strftime("%Y-%m-%d"),
                 "activities": [
                     {
-                        "id": 101,
-                        "time": "09:00",
-                        "name": "陕西历史博物馆",
-                        "category": "人文历史",
-                        "cost": 0,
-                        "locked": True,
-                    },
-                    {
-                        "id": 102,
-                        "time": "14:00",
-                        "name": "大雁塔",
-                        "category": "人文历史",
-                        "cost": 50,
-                        "locked": False,
-                    },
-                ],
-            },
-            {
-                "day": 2,
-                "date": "2026-12-02",
-                "activities": [
-                    {
-                        "id": 201,
-                        "time": "09:00",
-                        "name": "秦始皇帝陵博物院（兵马俑）",
-                        "category": "人文历史",
-                        "cost": 120,
-                        "locked": False,
-                    },
-                    {
-                        "id": 202,
-                        "time": "15:30",
-                        "name": "回民街",
-                        "category": "美食",
-                        "cost": 80,
-                        "locked": False,
-                    },
-                ],
-            },
-            {
-                "day": 3,
-                "date": "2026-12-03",
-                "activities": [
-                    {
-                        "id": 301,
-                        "time": "10:00",
-                        "name": "西安城墙（永宁门）",
-                        "category": "人文历史",
-                        "cost": 54,
-                        "locked": False,
+                        "id": activity.id,
+                        "poi_id": activity.poi_id,
+                        "time": hhmm(activity.start_minute),
+                        "name": activity.poi_name,
+                        "category": activity.category,
+                        "category_label": category_label(activity.category),
+                        "cost": activity.price,
+                        "locked": activity.locked,
                     }
+                    for activity in day.activities
                 ],
-            },
+            }
+            for day in itinerary.day_plans
         ],
     }
     return templates.TemplateResponse(
         request,
         "itinerary/adjust.html",
-        _context(request, itinerary=mock_itinerary),
+        _context(request, itinerary=payload),
     )
 
 

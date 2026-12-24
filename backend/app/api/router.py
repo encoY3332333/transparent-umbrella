@@ -15,6 +15,7 @@ from app.api import (
     feedback,
     health,
     itineraries,
+    pois,
     share,
     tourist,
 )
@@ -24,6 +25,7 @@ api_router.include_router(health.router)
 api_router.include_router(auth.router)
 api_router.include_router(tourist.router)
 api_router.include_router(itineraries.router)
+api_router.include_router(pois.router)
 api_router.include_router(share.router)
 api_router.include_router(feedback.router)
 api_router.include_router(conditions.router)

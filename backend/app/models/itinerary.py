@@ -82,6 +82,10 @@ class Itinerary(Base):
     # 而且前端只整块展示，不做查询条件。
     reasons_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
     degraded_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    # 这次生成里用户点名「必去」的景点 id（JSON 数组）。
+    # 结果页据此标「必去」徽标、说明「按你选的哪些景点生成」，
+    # 也用来回答「我选的景点到底排进去没有」——只存 id，名称回查时再取。
+    must_visit_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False

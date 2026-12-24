@@ -8,18 +8,20 @@
     {% for activity in day.activities %}
     <div class="activity-card"
          data-activity-id="{{ activity.id }}"
+         data-poi-id="{{ activity.poi_id }}"
          data-cost="{{ activity.cost }}"
+         data-category="{{ activity.category }}"
          data-locked="{{ 'true' if activity.locked else 'false' }}">
       <div class="activity-time">{{ activity.time }}</div>
       <div class="activity-main">
         <div class="activity-name">{{ activity.name }}</div>
-        <div class="activity-meta">{{ activity.category }} · ¥{{ "%.0f"|format(activity.cost) }}</div>
+        <div class="activity-meta">{{ activity.category_label | default(activity.category) }} · ¥{{ "%.0f"|format(activity.cost) }}</div>
       </div>
       <div class="activity-actions" aria-label="活动操作">
         <button type="button" class="icon-btn" data-action="move-up" title="上移">↑</button>
         <button type="button" class="icon-btn" data-action="move-down" title="下移">↓</button>
-        <button type="button" class="icon-btn" data-action="replace" title="替换（接口接入后启用）">换</button>
-        <button type="button" class="icon-btn danger" data-action="delete" title="删除">删</button>
+        <button type="button" class="icon-btn" data-action="replace" title="替换为同城其他景点">换</button>
+        <button type="button" class="icon-btn danger" data-action="delete" title="删除">✕</button>
         <label class="lock-toggle">
           <input type="checkbox" data-lock {% if activity.locked %}checked{% endif %}>
           锁定

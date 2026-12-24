@@ -7,14 +7,15 @@
   <p class="eyebrow">UC-05 · ADJUST ITINERARY</p>
   <h1>行程调整</h1>
   <p class="lede">
-    对已生成的方案做局部调整：上移/下移、替换、删除、锁定必去项后重排。
-    当前为本地交互原型，调整只影响页面，保存接口会在 #9 的后续提交中接入。
+    正在调整：<strong>{{ itinerary.title }}</strong>（{{ itinerary.city }}，{{ itinerary.days|length }} 天）。
+    可以上移/下移、换成同城别的景点、删除、锁定必去项；点「保存调整」写回行程，
+    时间轴与费用跟着重算，下次打开还是这个顺序。
   </p>
 </section>
 
-<div class="validation-bar" data-status="ok" role="status">
-  <strong>本地预览：当前方案无冲突</strong>
-  <span>顺序调整不会提交到服务器；保存前会再次校验。</span>
+<div class="validation-bar" data-status="ok" role="status" id="adjust-status">
+  <strong id="status-title">当前方案无冲突</strong>
+  <span id="status-text">锁定的活动在重排中保持原位；替换只列同城、且不在本行程里的景点。</span>
 </div>
 
 <div class="budget-strip" aria-live="polite">
@@ -33,7 +34,7 @@
 </div>
 
 <div class="adjust-toolbar">
-  <span class="muted">本地交互：可调整顺序、删除、锁定；最多撤销 5 步。</span>
+  <span class="muted">可调整顺序、替换、删除、锁定；最多撤销 5 步，保存前都只在本页。</span>
   <div class="row">
     <button class="btn btn-ghost" type="button" data-undo disabled>撤销</button>
     <button class="btn btn-ghost" type="button" data-redo disabled>重做</button>
@@ -41,7 +42,7 @@
 </div>
 
 <div class="adjust-layout">
-  <section class="adjust-days" aria-label="按天行程">
+  <section class="adjust-days" aria-label="按天行程" data-city="{{ itinerary.city }}">
     {% for day in itinerary.days %}
       {% include "itinerary/_day_column.html" %}
     {% endfor %}
@@ -52,23 +53,34 @@
       <h2>调整说明</h2>
       <ul class="steps">
         <li>带“锁定”的活动在重排中保持原位。</li>
-        <li>删除或替换后，只重算受影响活动相邻两项的通勤。</li>
-        <li>保存会生成新版本，历史最多保留 10 个。</li>
+        <li>替换按同城候选景点改门票与类别，游览时长沿用原活动。</li>
+        <li>保存后行程状态变为「已调整」，时间轴从每天 09:00 起重排。</li>
       </ul>
     </div>
 
     <div class="card">
       <h2>保存</h2>
-      <p class="muted">本地调整不会提交；保存接口接入后才会生成新版本。</p>
-      <button class="btn" type="button" disabled>保存调整</button>
+      <p class="muted" id="save-hint">改动先留在本页，点下面的按钮才写回行程。</p>
+      <button class="btn" type="button" id="save-btn" data-itinerary="{{ itinerary.id }}">保存调整</button>
       <a class="btn btn-ghost" href="/itineraries/{{ itinerary.id }}">取消</a>
     </div>
   </aside>
 </div>
 
+<dialog id="replace-dialog" class="replace-dialog">
+  <header class="replace-head">
+    <strong id="replace-title">替换景点</strong>
+    <button type="button" class="icon-btn" id="replace-close" aria-label="关闭">✕</button>
+  </header>
+  <p class="muted" id="replace-note"></p>
+  <ul class="replace-list" id="replace-list"></ul>
+</dialog>
+
 <script>
 (function () {
   const daysRoot = document.querySelector(".adjust-days");
+  const city = daysRoot.dataset.city;
+  const itineraryId = document.getElementById("save-btn").dataset.itinerary;
   const total = Number(
     document.getElementById("budget-total").textContent.replace(/[^\d.]/g, "")
   );
@@ -76,8 +88,19 @@
   const remainingNode = document.getElementById("remaining-budget");
   const undoButton = document.querySelector("[data-undo]");
   const redoButton = document.querySelector("[data-redo]");
+  const statusBar = document.getElementById("adjust-status");
+  const statusTitle = document.getElementById("status-title");
+  const statusText = document.getElementById("status-text");
+  const saveButton = document.getElementById("save-btn");
+  const saveHint = document.getElementById("save-hint");
+  const dialog = document.getElementById("replace-dialog");
+  const replaceList = document.getElementById("replace-list");
+  const replaceNote = document.getElementById("replace-note");
   const undoStack = [];
   const redoStack = [];
+  let replaceCard = null;
+
+  const CATEGORY_LABELS = { INDOOR: "室内", OUTDOOR: "户外" };
 
   function activityCost() {
     return Array.from(daysRoot.querySelectorAll(".activity-card")).reduce(
@@ -143,6 +166,143 @@
     return button.closest(".activity-card");
   }
 
+  function tell(title, text, isError) {
+    statusTitle.textContent = title;
+    statusText.textContent = text;
+    statusBar.dataset.status = isError ? "warn" : "ok";
+  }
+
+  /* ---------- 替换：拉同城候选，选一个就地换掉 ---------- */
+  function openReplace(card) {
+    replaceCard = card;
+    replaceNote.textContent = "正在加载 " + city + " 的候选景点…";
+    replaceList.innerHTML = "";
+    dialog.showModal();
+    const used = new Set(
+      Array.from(daysRoot.querySelectorAll(".activity-card")).map(function (item) {
+        return Number(item.dataset.poiId);
+      })
+    );
+    fetch("/api/pois?city=" + encodeURIComponent(city))
+      .then(function (resp) {
+        return resp.json();
+      })
+      .then(function (data) {
+        if (!data || data.code !== "OK") {
+          replaceNote.textContent = (data && data.message) || "候选景点加载失败";
+          return;
+        }
+        const candidates = data.data.items.filter(function (poi) {
+          return !used.has(poi.id);
+        });
+        const currentCategory = card.dataset.category;
+        candidates.sort(function (a, b) {
+          const aSame = a.category === currentCategory ? 0 : 1;
+          const bSame = b.category === currentCategory ? 0 : 1;
+          if (aSame !== bSame) return aSame - bSame;
+          return a.price - b.price;
+        });
+        replaceNote.textContent = candidates.length
+          ? "同类景点排在前面，共 " + candidates.length + " 个可选；换掉后记得保存。"
+          : "同城没有可选景点可替换。";
+        candidates.forEach(function (poi) {
+          const item = document.createElement("li");
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "replace-option";
+          button.innerHTML = '<span class="poi-item-name"></span><span class="poi-item-meta"></span>';
+          button.querySelector(".poi-item-name").textContent = poi.name;
+          button.querySelector(".poi-item-meta").textContent =
+            (poi.category_label || CATEGORY_LABELS[poi.category] || poi.category) +
+            " · " + (poi.free ? "免费" : "¥" + Math.round(poi.price)) +
+            " · " + poi.open_time + "–" + poi.close_time;
+          button.addEventListener("click", function () {
+            applyReplace(card, poi);
+          });
+          item.appendChild(button);
+          replaceList.appendChild(item);
+        });
+      })
+      .catch(function () {
+        replaceNote.textContent = "网络异常，候选景点没取到";
+      });
+  }
+
+  function applyReplace(card, poi) {
+    pushHistory();
+    card.dataset.poiId = String(poi.id);
+    card.dataset.cost = String(poi.price);
+    card.dataset.category = poi.category;
+    card.dataset.changed = "true";
+    card.querySelector(".activity-name").textContent = poi.name;
+    card.querySelector(".activity-meta").textContent =
+      (poi.category_label || CATEGORY_LABELS[poi.category] || poi.category) +
+      " · ¥" + Math.round(poi.price);
+    dialog.close();
+    replaceCard = null;
+    updateBudget();
+    tell("已替换", "「" + poi.name + "」已换入，点「保存调整」后写回行程。", false);
+  }
+
+  /* ---------- 保存：整棵排序树提交 ---------- */
+  function collectPayload() {
+    const days = Array.from(daysRoot.querySelectorAll(".day-column")).map(function (column, index) {
+      const activities = Array.from(column.querySelectorAll(".activity-card")).map(function (card) {
+        const poiId = Number(card.dataset.poiId);
+        return {
+          id: Number(card.dataset.activityId),
+          // 没换过景点就不传 poiId（传 0 会被当成「换成不存在的景点」）
+          poiId: poiId > 0 ? poiId : null,
+          locked: card.dataset.locked === "true",
+        };
+      });
+      return { dayIndex: index, activities: activities };
+    });
+    return { days: days };
+  }
+
+  function save() {
+    saveButton.disabled = true;
+    saveHint.textContent = "正在保存…";
+    fetch("/api/itineraries/" + itineraryId + "/adjust", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(collectPayload()),
+    })
+      .then(function (resp) {
+        return resp.json().then(function (data) {
+          return { status: resp.status, data: data };
+        });
+      })
+      .then(function (result) {
+        if (result.data && result.data.code === "OK") {
+          saveHint.textContent = "已保存，正在刷新…";
+          tell(
+            "已保存",
+            "行程已按新顺序写回，预计花费 ¥" +
+              Math.round(result.data.data.totalCost) +
+              "，状态变为「已调整」。",
+            false
+          );
+          window.setTimeout(function () {
+            window.location.reload();
+          }, 700);
+          return;
+        }
+        const message = (result.data && result.data.message) || "保存失败";
+        const details = (result.data && result.data.details) || [];
+        saveHint.textContent = message;
+        tell("保存失败", details.length
+          ? message + "（" + details.map(function (d) { return d.message || d.field; }).join("；") + "）"
+          : message, true);
+        saveButton.disabled = false;
+      })
+      .catch(function () {
+        saveHint.textContent = "网络异常，保存没发出去";
+        saveButton.disabled = false;
+      });
+  }
+
   daysRoot.addEventListener("click", function (event) {
     const button = event.target.closest("[data-action]");
     if (!button) return;
@@ -151,21 +311,22 @@
     const action = button.dataset.action;
 
     if (action === "replace") {
-      window.alert("替换接口会在 #8 行程接口落地后接入。");
+      openReplace(card);
       return;
     }
 
     // 锁定是“不可调整”的统一语义：移动和删除都必须先拒绝。
     if (card.dataset.locked === "true") {
-      window.alert("这个活动已锁定，不能调整。请先取消锁定。");
+      tell("这条被锁定了", "先取消「锁定」再调整它。", true);
       return;
     }
 
     if (action === "delete") {
-      if (!window.confirm("确定删除这个活动？")) return;
+      if (!window.confirm("确定删除这个活动？保存后才会写回行程。")) return;
       pushHistory();
       card.remove();
       updateBudget();
+      tell("已删除", "保存后这条就不再出现在行程里。", false);
       return;
     }
 
@@ -200,6 +361,11 @@
 
   undoButton.addEventListener("click", undo);
   redoButton.addEventListener("click", redo);
+  saveButton.addEventListener("click", save);
+  document.getElementById("replace-close").addEventListener("click", function () {
+    dialog.close();
+    replaceCard = null;
+  });
 
   document.addEventListener("keydown", function (event) {
     if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") return;

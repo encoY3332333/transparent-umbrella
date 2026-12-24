@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import logging
 from collections import defaultdict
+from collections.abc import Sequence
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
@@ -29,10 +30,12 @@ from app.core.deps import DbDep
 from app.core.errors import BusinessError, ErrorCode
 from app.engine.budget_iterator import BudgetIterator, CostInputs
 from app.engine.protocols import Conflict, PlanContext, Requirement
+from app.engine.selector import Poi
 from app.models.itinerary import Itinerary, ItineraryDay
 from app.schemas.common import ApiResponse
 from app.schemas.itinerary import (
     ActivityOut,
+    AdjustRequest,
     BudgetSummaryOut,
     ConflictOut,
     GenerateRequest,
@@ -42,8 +45,10 @@ from app.schemas.itinerary import (
     ReductionStepOut,
     hhmm,
 )
+from app.services.adjust_service import apply_adjustment
 from app.services.plan_service import PlanService
-from app.services.poi_repository import PoiRepository
+from app.services.poi_catalog import category_label
+from app.services.poi_repository import PoiRepository, available_cities, resolve_poi_refs
 from app.services.strategy_service import StrategyService
 
 logger = logging.getLogger(__name__)
@@ -56,12 +61,23 @@ PlanServiceDep = Annotated[PlanService, Depends(plan_service_dep)]
 # ----------------------------------------------------------------------
 # 请求 → engine
 # ----------------------------------------------------------------------
-def _requirement(payload: GenerateRequest) -> Requirement:
+def _requirement(payload: GenerateRequest, pois: Sequence[Poi], session: Session) -> Requirement:
     """请求模型 → engine 的 `Requirement`。
 
     `budget` 原样传总预算：人均换算由 engine 做（`budget / party_size / days`），
     路由这边换算一次、engine 再换算一次的话，四舍五入会差几块钱。
+
+    必去/必避同时接受 POI id 与景点名称：页面上用户看到的是「西湖」，
+    只认 id 会让演示直接 400。名称在这里按该城市 POI 池解析成 id。
     """
+    must_visit = resolve_poi_refs(payload.must_visit, pois, field="mustVisit")
+    avoid_poi = resolve_poi_refs(payload.avoid_poi, pois, field="avoidPOI")
+    clash = set(must_visit) & set(avoid_poi)
+    if clash:
+        raise BusinessError(
+            code=ErrorCode.CONDITION_MUST_VISIT_CONFLICT,
+            message=f"必去与必避指向同一批景点：{sorted(clash)}",
+        )
     return Requirement(
         city=payload.dest_city,
         start_date=payload.start_date,
@@ -69,25 +85,37 @@ def _requirement(payload: GenerateRequest) -> Requirement:
         budget=payload.budget,
         party_size=payload.party_size,
         preference_tags=tuple(payload.preference_tags),
-        must_visit=tuple(payload.must_visit),
-        avoid_poi=tuple(payload.avoid_poi),
+        must_visit=tuple(must_visit),
+        avoid_poi=tuple(avoid_poi),
         variant_count=payload.variant_count,
     )
 
 
-def _context(payload: GenerateRequest, requirement: Requirement, session: Session) -> PlanContext:
+def _context(requirement: Requirement, pois: Sequence[Poi], session: Session) -> PlanContext:
     """组装上下文：POI 池 + 当前生效的策略权重。
 
     **权重每次生成都从 UC-09 的策略表取**（`StrategyService` 内部带 60 秒缓存，
     发布/回滚时主动失效），而不是在进程启动时读一次——这正是 AC-1
     「保存后 5 秒内新参数对新发起的规划生效」的实现方式。
     """
-    pois = PoiRepository().read_pois(session, requirement.city)
     strategy = StrategyService(session).current()
     return PlanContext(
         requirement=requirement,
         pois=tuple(pois),
         strategy_weights=strategy.engine_weights(),
+    )
+
+
+def _load_pois(session: Session, city: str) -> list[Poi]:
+    """读目的地景点。空池时报「不支持该城市」并列出可用城市。"""
+    pois = PoiRepository().read_pois(session, city)
+    if pois:
+        return pois
+    supported = available_cities()
+    preview = "、".join(supported[:12]) + ("等" if len(supported) > 12 else "")
+    raise BusinessError(
+        code=ErrorCode.PLAN_NO_CANDIDATE,
+        message=f"暂不支持「{city}」：本地暂无该城市的景点数据。当前可用城市：{preview}",
     )
 
 
@@ -120,6 +148,8 @@ def _to_out(itinerary: Itinerary, conflicts: list[Conflict]) -> ItineraryOut:
         if conflict.day_index is not None:
             day_warnings[conflict.day_index].append(conflict.message)
 
+    must_ids = _must_visit_ids(itinerary)
+
     days = [
         OutputDay(
             day_index=day.day_index,
@@ -131,6 +161,8 @@ def _to_out(itinerary: Itinerary, conflicts: list[Conflict]) -> ItineraryOut:
                     poi_id=act.poi_id,
                     poi_name=act.poi_name,
                     category=act.category,
+                    category_label=category_label(act.category),
+                    must_visit=act.poi_id in must_ids,
                     start_time=hhmm(act.start_minute),
                     end_time=hhmm(act.end_minute),
                     start_minute=act.start_minute,
@@ -244,6 +276,18 @@ def _ticket_cost(days: list[OutputDay]) -> float:
     return round(sum(a.cost for d in days for a in d.activities), 2)
 
 
+def _must_visit_ids(itinerary: Itinerary) -> set[int]:
+    """行程里记录的「用户点名必去」景点 id；老数据没有这一列内容时按空处理。"""
+    raw = getattr(itinerary, "must_visit_json", "") or "[]"
+    try:
+        parsed = json.loads(raw)
+    except (TypeError, ValueError):
+        return set()
+    if not isinstance(parsed, list):
+        return set()
+    return {int(item) for item in parsed if str(item).lstrip("-").isdigit()}
+
+
 def _parse_reasons(raw: str) -> list[dict[str, str]]:
     try:
         parsed = json.loads(raw)
@@ -268,8 +312,9 @@ def _parse_reasons(raw: str) -> list[dict[str, str]]:
 def generate_itinerary(
     payload: GenerateRequest, session: DbDep, service: PlanServiceDep
 ) -> ApiResponse[GenerateResponse]:
-    requirement = _requirement(payload)
-    context = _context(payload, requirement, session)
+    pois = _load_pois(session, payload.dest_city)
+    requirement = _requirement(payload, pois, session)
+    context = _context(requirement, pois, session)
     # `_context` 会读取策略参数；SQLAlchemy 的 autobegin 会让 session 处于事务中，
     # 而 PlanService.generate 自己用 `with session.begin()` 开写事务。两者不能嵌套，
     # 这里先结束只读事务（上下文中只有纯 dataclass，不依赖 ORM 对象）。
@@ -308,6 +353,33 @@ def get_itinerary(itinerary_id: int, session: DbDep) -> ApiResponse[ItineraryOut
     return ApiResponse.ok(_to_out(rows[0], []))
 
 
+@router.post(
+    "/itineraries/{itinerary_id}/adjust",
+    response_model=ApiResponse[ItineraryOut],
+    summary="保存行程调整（排序 / 删除 / 替换 / 锁定）",
+)
+def adjust_itinerary(
+    itinerary_id: int, payload: AdjustRequest, session: DbDep
+) -> ApiResponse[ItineraryOut]:
+    """UC-05 的保存动作：把调整页上的顺序、删除、替换、锁定写回行程。
+
+    返回保存后的完整行程（含重排后的时间轴与四类费用），页面据此刷新，
+    不再出现「本地调整不提交」这种只能看不能存的假交互。
+    """
+    rows = _load(session, [itinerary_id])
+    if not rows:
+        raise BusinessError(ErrorCode.NOT_FOUND, message="行程不存在或已被删除")
+    itinerary = rows[0]
+    city_pois = PoiRepository().read_pois(session, itinerary.city)
+    apply_adjustment(session, itinerary, payload, city_pois)
+    session.commit()
+    # 同一 session 里 day_plans / activities 的集合已经加载过，提交后仍是旧顺序；
+    # 全部过期再查一次，返回的才是数据库里按新 start_minute 排好的时间轴。
+    session.expire_all()
+    refreshed = _load(session, [itinerary_id])
+    return ApiResponse.ok(_to_out(refreshed[0], []))
+
+
 def _form_to_payload(form: object) -> dict[str, object]:
     """`application/x-www-form-urlencoded` → `GenerateRequest` 能吃的 dict。
 
@@ -323,6 +395,14 @@ def _form_to_payload(form: object) -> dict[str, object]:
     for key in form:  # type: ignore[attr-defined]
         if getlist is not None and key == "preferenceTags":
             data[key] = [v for v in getlist(key) if v]
+            continue
+        if key in ("mustVisit", "avoidPOI"):
+            # 页面上是一个输入框，用户用逗号/顿号/空格分隔，可能填名称也可能填 id
+            raw = str(form[key])  # type: ignore[index]
+            parts = [part.strip() for part in raw.replace("、", ",").replace("，", ",").split(",")]
+            values = [part for part in parts if part]
+            if values:
+                data[key] = values
             continue
         raw = form[key]  # type: ignore[index]
         if isinstance(raw, str) and not raw.strip():
@@ -360,8 +440,9 @@ async def generate_fragment(
     try:
         form = await request.form()
         payload = GenerateRequest.model_validate(_form_to_payload(form))
-        requirement = _requirement(payload)
-        context = _context(payload, requirement, session)
+        pois = _load_pois(session, payload.dest_city)
+        requirement = _requirement(payload, pois, session)
+        context = _context(requirement, pois, session)
         if session.in_transaction():
             session.rollback()
         result = service.generate(session, requirement, context=context)
