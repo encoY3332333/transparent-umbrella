@@ -15,7 +15,9 @@ def test_index_renders_html(client: TestClient) -> None:
     assert response.headers["content-type"].startswith("text/html")
     body = response.text
     assert "SmartTrip" in body
-    assert "工程骨架" in body
+    # 首页是产品首页，不是 Issue #1 的工程骨架页
+    assert "开始生成行程" in body
+    assert "工程骨架" not in body
 
 
 def test_index_references_local_assets_only(client: TestClient) -> None:

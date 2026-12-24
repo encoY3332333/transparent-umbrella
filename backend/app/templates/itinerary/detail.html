@@ -75,7 +75,9 @@
         </div>
         <div id="share-status" class="share-status" role="status"></div>
         <div id="share-link" class="share-link"></div>
+        {% if not tourist %}
         <p class="muted"><a href="/login">还没有登录？点此登录</a></p>
+        {% endif %}
         <a class="muted" href="/itineraries">查看我的行程 →</a>
       </section>
       <script>

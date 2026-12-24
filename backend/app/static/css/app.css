@@ -790,8 +790,11 @@ code {
 .timeline-item:first-child { border-top: 0; }
 .timeline-time { color: var(--muted); font-size: 12px; display: flex; flex-direction: column; gap: 2px; font-variant-numeric: tabular-nums; }
 .timeline-time strong { color: var(--ink); font-size: 14px; }
-.activity-card { text-align: left; border: 0; background: transparent; padding: 0; cursor: pointer; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.activity-card:hover .activity-title { color: var(--brand); }
+/* 详情页时间轴里的活动卡：竖排、无底色。
+   必须限定在 .timeline-item 内——否则会覆盖调整页 .activity-card 的横排布局，
+   调整页会变成一堆居中的灰块。 */
+.timeline-item .activity-card { text-align: left; border: 0; background: transparent; padding: 0; cursor: pointer; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.timeline-item .activity-card:hover .activity-title { color: var(--brand); }
 .activity-title { font-weight: 600; font-size: 14px; }
 .activity-meta { color: var(--muted); font-size: 12px; }
 .activity-warning { color: #b45309; font-size: 12px; }

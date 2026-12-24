@@ -130,6 +130,11 @@ def _to_poi(row: Any) -> Poi:
 
 
 
+def seed_poi_count() -> int:
+    """演示景点总数（首页展示「覆盖多少个景点」用）。"""
+    return len(_read_seed_pois(None, limit=10_000))
+
+
 def available_cities() -> list[str]:
     """演示数据覆盖的城市（seed + 数据库里有 PUBLISHED 景点的城市）。
 

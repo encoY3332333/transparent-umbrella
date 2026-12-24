@@ -25,7 +25,11 @@ from app.schemas.condition import ConditionValidationOut, TravelConditionIn
 from app.schemas.feedback import ALLOWED_TAGS
 from app.schemas.itinerary import ItineraryOut, hhmm
 from app.services.condition_service import validate_condition
-from app.services.poi_repository import PoiRepository
+from app.services.poi_repository import (
+    PoiRepository,
+    available_cities,
+    seed_poi_count,
+)
 from app.services.share_service import ShareService
 from app.services.strategy_service import StrategyService
 
@@ -64,12 +68,25 @@ def _context(request: Request, **extra: Any) -> dict[str, Any]:
 
 @router.get("/", response_class=HTMLResponse)
 def index(request: Request) -> HTMLResponse:
-    """首页：展示工程骨架状态与两个运行时检查入口。"""
+    """首页：产品介绍与三步主链路入口。
+
+    首页曾经是 Issue #1 的「工程骨架」页，答辩第一眼看到的是 HTMX demo，
+    与产品无关；这里改成真实首页，同时把演示城市范围写在明面上——
+    用户填了不支持的城市时，先在这里就能看到范围。
+    """
     templates: Jinja2Templates = request.app.state.templates
+    cities = available_cities()
+    preview = "、".join(cities[:6]) + ("等" if len(cities) > 6 else "")
     return templates.TemplateResponse(
         request,
         "index.html",
-        _context(request, offline=True),
+        _context(
+            request,
+            offline=True,
+            city_count=len(cities),
+            city_preview=preview,
+            poi_count=seed_poi_count(),
+        ),
     )
 
 
@@ -401,7 +418,12 @@ def shared_itinerary_page(request: Request, token: str, session: DbDep) -> HTMLR
 
 
 @router.get("/itineraries/{itinerary_id}", response_class=HTMLResponse)
-def itinerary_detail(request: Request, itinerary_id: int, session: DbDep) -> HTMLResponse:
+def itinerary_detail(
+    request: Request,
+    itinerary_id: int,
+    session: DbDep,
+    tourist: OptionalTouristDep,
+) -> HTMLResponse:
     """行程结果页（UC-04 / Issue #8）。
 
     双视图（时间轴 / 地图）都由服务端一次性下发，Alpine 只切 `display`，
@@ -421,7 +443,7 @@ def itinerary_detail(request: Request, itinerary_id: int, session: DbDep) -> HTM
     return templates.TemplateResponse(
         request,
         "itinerary/detail.html",
-        _context(request, **context),
+        _context(request, tourist=tourist, **context),
     )
 
 
@@ -539,11 +561,9 @@ def adjustment_page(
             status_code=404,
         )
 
-    estimated = sum(
-        activity.price
-        for day in itinerary.day_plans
-        for activity in day.activities
-    )
+    # 预计花费必须与结果页同源（四类合计），否则同一个行程在详情页显示
+    # ¥3255、进调整页变 ¥375。这里直接复用详情页的 `_to_out` 口径。
+    estimated = _to_out(itinerary, []).budget_summary.total
     payload = {
         "id": itinerary.id,
         "title": itinerary.title,
