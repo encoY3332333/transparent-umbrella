@@ -13,10 +13,9 @@ from __future__ import annotations
 
 import json
 
+from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
-
-from fastapi import APIRouter, Query
 
 from app.core.deps import DbDep
 from app.schemas.common import ApiResponse
@@ -115,11 +114,7 @@ def create_custom_poi(payload: CustomPoiIn, session: DbDep) -> ApiResponse[PoiBr
         tags=payload.tags,
         intro=payload.intro,
     )
-    pois = [
-        poi
-        for poi in PoiRepository().read_pois(session, payload.city)
-        if poi.id == row.poi_id
-    ]
+    pois = [poi for poi in PoiRepository().read_pois(session, payload.city) if poi.id == row.poi_id]
     card = poi_card(pois[0]) if pois else poi_card_dict_from_row(row)
     return ApiResponse.ok(PoiBrief(**card))
 
@@ -144,19 +139,19 @@ def poi_card_dict_from_row(row: object) -> dict[str, object]:
     except (TypeError, ValueError):
         tags = ()
     poi = Poi(
-        id=getattr(row, "poi_id"),
-        name=getattr(row, "name"),
-        city=getattr(row, "city"),
-        category=getattr(row, "category"),
-        lat=float(getattr(row, "lat")),
-        lng=float(getattr(row, "lng")),
-        open_time=getattr(row, "open_time"),
-        close_time=getattr(row, "close_time"),
-        price=float(getattr(row, "price")),
+        id=row.poi_id,
+        name=row.name,
+        city=row.city,
+        category=row.category,
+        lat=float(row.lat),
+        lng=float(row.lng),
+        open_time=row.open_time,
+        close_time=row.close_time,
+        price=float(row.price),
         capacity=500,
         tags=tuple(str(tag) for tag in tags),
         status="PUBLISHED",
-        duration_minutes=int(getattr(row, "duration_minutes")),
-        intro=getattr(row, "intro"),
+        duration_minutes=int(row.duration_minutes),
+        intro=row.intro,
     )
     return poi_card(poi)

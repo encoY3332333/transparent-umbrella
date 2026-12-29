@@ -53,6 +53,7 @@ def test_unknown_path_returns_unified_error_body(client: TestClient) -> None:
     assert body["message"]
     assert body["traceId"]
 
+
 def test_explore_page_renders_city_pois(client: TestClient) -> None:
     response = client.get("/explore")
 

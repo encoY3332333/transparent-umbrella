@@ -90,9 +90,7 @@ class FeasibilityChecker:
             weather_by_day=dict(context.weather_by_day),
             travel_matrix=dict(context.travel_matrix),
             must_visit={
-                poi.id: poi.name
-                for poi in context.pois
-                if poi.id in set(requirement.must_visit)
+                poi.id: poi.name for poi in context.pois if poi.id in set(requirement.must_visit)
             },
         )
 

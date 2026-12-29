@@ -219,7 +219,7 @@ def test_generation_context_uses_published_weights(api: TestClient, db: Session)
     requirement = Requirement(
         city="西安", start_date=date(2026, 12, 1), days=2, budget=6000, party_size=2
     )
-    payload = GenerateRequest.model_validate(
+    GenerateRequest.model_validate(
         {
             "destCity": "西安",
             "startDate": "2026-12-01",

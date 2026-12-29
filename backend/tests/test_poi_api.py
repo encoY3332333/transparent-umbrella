@@ -14,14 +14,14 @@ from datetime import date, timedelta
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
-from sqlalchemy.pool import StaticPool
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 from app.core.deps import get_db
+from app.core.errors import BusinessError
 from app.main import app
 from app.models import Base
 from app.services.poi_repository import available_cities, resolve_poi_refs
-from app.core.errors import BusinessError
 
 
 @pytest.fixture()
@@ -101,11 +101,7 @@ def test_generate_accepts_poi_names(client: TestClient) -> None:
     assert resp.status_code == 200, resp.text
     body = resp.json()["data"]
     assert len(body["itineraries"]) == 1
-    names = {
-        act["poiName"]
-        for day in body["itineraries"][0]["days"]
-        for act in day["activities"]
-    }
+    names = {act["poiName"] for day in body["itineraries"][0]["days"] for act in day["activities"]}
     assert any("兵马俑" in n for n in names), names
 
 
@@ -159,6 +155,7 @@ def test_resolve_poi_refs_prefers_exact_name_then_unique_contains() -> None:
 
     with pytest.raises(BusinessError):
         resolve_poi_refs(["塔"], [], field="mustVisit")
+
 
 def test_pois_carry_map_fields(client: TestClient) -> None:
     body = client.get("/api/pois", params={"city": "西安"}).json()["data"]

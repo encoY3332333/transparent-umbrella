@@ -123,7 +123,7 @@ def _read_custom_pois(session: Session, city: str) -> list[Poi]:
         return []
     try:
         rows = session.execute(select(CustomPoi)).scalars().all()
-    except Exception:  # noqa: BLE001 - 缺表只降级，不影响内置景点
+    except Exception:
         logger.info("custom_pois 表尚不可用，跳过用户添加的景点")
         session.rollback()
         return []
@@ -192,7 +192,6 @@ def _to_poi(row: Any) -> Poi:
     )
 
 
-
 def seed_poi_count() -> int:
     """演示景点总数（首页展示「覆盖多少个景点」用）。"""
     return len(_read_seed_pois(None, limit=10_000))
@@ -230,9 +229,7 @@ def available_cities() -> list[str]:
     return cities
 
 
-def resolve_poi_refs(
-    refs: Sequence[object], pois: Sequence[Poi], *, field: str
-) -> list[int]:
+def resolve_poi_refs(refs: Sequence[object], pois: Sequence[Poi], *, field: str) -> list[int]:
     """把「POI id 或景点名称」统一解析成 id（Issue #9 演示友好）。
 
     规则：纯数字按 id；其余按名称精确匹配，精确无果再唯一包含匹配。
@@ -262,9 +259,7 @@ def resolve_poi_refs(
             continue
         poi = by_name.get(text)
         if poi is None:
-            hits = [p for p in pois if text in p.name] or [
-                p for p in pois if p.name in text
-            ]
+            hits = [p for p in pois if text in p.name] or [p for p in pois if p.name in text]
             if not hits:
                 # 口语写法与正式名称常差几个字（「兵马俑」vs「秦始皇帝陵博物院（兵马俑）」），
                 # 再退一步按最长公共子串找唯一最相近的一条；仍不唯一就当歧义报错。

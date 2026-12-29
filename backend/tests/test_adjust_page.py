@@ -109,7 +109,7 @@ def test_adjust_saves_new_order(client: TestClient) -> None:
 
     resp = client.post(
         f"/api/itineraries/{itinerary['id']}/adjust",
-        json=_days_payload(itinerary, [reversed_first] + ids[1:]),
+        json=_days_payload(itinerary, [reversed_first, *ids[1:]]),
     )
     assert resp.status_code == 200, resp.text
     body = resp.json()
@@ -137,7 +137,7 @@ def test_adjust_deletes_activity(client: TestClient) -> None:
 
     resp = client.post(
         f"/api/itineraries/{itinerary['id']}/adjust",
-        json=_days_payload(itinerary, [remaining] + ids[1:]),
+        json=_days_payload(itinerary, [remaining, *ids[1:]]),
     )
     assert resp.status_code == 200, resp.text
     saved = resp.json()["data"]

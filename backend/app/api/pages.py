@@ -7,7 +7,6 @@ HTMX 的局部刷新也走 `/api/**` 或本模块的片段路由，前端不再�
 from __future__ import annotations
 
 import json
-
 from datetime import date, timedelta
 from typing import Any
 
@@ -111,7 +110,11 @@ def explore(request: Request, session: DbDep, city: str | None = None) -> HTMLRe
     """
     templates: Jinja2Templates = request.app.state.templates
     cities = available_cities()
-    target = city if city and normalize_city(str(city)) in {normalize_city(c) for c in cities} else cities[0]
+    target = (
+        city
+        if city and normalize_city(str(city)) in {normalize_city(c) for c in cities}
+        else cities[0]
+    )
     pois = PoiRepository().read_pois(session, target)
     cards = [poi_card(p) for p in sorted(pois, key=lambda p: (p.category, p.id))]
     # 渲染完就读的那一批卡片会连带把 session 里的只读事务挂着，
@@ -629,9 +632,7 @@ def activity_drawer(
 
 
 @router.get("/itineraries/{itinerary_id}/adjust", response_class=HTMLResponse)
-def adjustment_page(
-    request: Request, itinerary_id: int, session: DbDep
-) -> HTMLResponse:
+def adjustment_page(request: Request, itinerary_id: int, session: DbDep) -> HTMLResponse:
     """行程调整页（UC-05）。
 
     数据来自真实行程（UC-04 落库结果），不再使用写死的示例——
