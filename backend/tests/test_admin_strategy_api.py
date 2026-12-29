@@ -219,7 +219,7 @@ def test_generation_context_uses_published_weights(api: TestClient, db: Session)
     requirement = Requirement(
         city="西安", start_date=date(2026, 12, 1), days=2, budget=6000, party_size=2
     )
-    payload = GenerateRequest.model_validate(
+    GenerateRequest.model_validate(
         {
             "destCity": "西安",
             "startDate": "2026-12-01",
@@ -228,7 +228,10 @@ def test_generation_context_uses_published_weights(api: TestClient, db: Session)
             "partySize": 2,
         }
     )
-    context = _context(payload, requirement, db)
+    from app.services.poi_repository import PoiRepository
+
+    pois = PoiRepository().read_pois(db, requirement.city)
+    context = _context(requirement, pois, db)
     assert context.strategy_weights is not None
     assert context.strategy_weights["cost"] == pytest.approx(0.0)
     assert context.strategy_weights["weather"] == pytest.approx(0.30)

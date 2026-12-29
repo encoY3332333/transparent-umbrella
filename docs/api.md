@@ -747,6 +747,81 @@ PATCH /api/admin/pois/{id}/status
 
 ---
 
+### 9.5 前台：按城市取景点（地图选点用）
+
+```
+GET /api/pois?city=西安
+```
+
+**用途**：`/explore` 地图选点页与首页的景点勾选，不需要管理员权限。
+
+**响应**：`data.items[]` 为 `PoiBrief`，比 9.2 少了容量与状态，多了两项：
+
+| 字段 | 说明 |
+|---|---|
+| `categoryLabel` | `室内` / `户外`，界面直接显示，前端不必再映射枚举 |
+| `custom` | `true` 表示这条是用户自己在地图上添加的（见 9.6），前端据此加「我加的」标记并给删除入口 |
+
+**说明**：城市名带「市」后缀等价（`西安市` = `西安`）；不支持的城市返回空列表并在 `availableCities` 给出可用城市清单，而不是报错。
+
+---
+
+### 9.6 前台：用户自己添加 / 删除景点
+
+```
+POST   /api/pois/custom
+DELETE /api/pois/custom/{poiId}
+```
+
+**用途**：种子数据里没有的地方（路边小店、朋友推荐的点），用户在地图选点页点一下位置就能加进来，加完可与其他景点一起排进行程。
+
+**请求**（camelCase 与 snake_case 都接受，页面发的是 camelCase）：
+
+```json
+{
+  "city": "西安",
+  "name": "宿舍楼下的面馆",
+  "category": "INDOOR",
+  "lat": 34.2512,
+  "lng": 108.9466,
+  "price": 35,
+  "durationMinutes": 60,
+  "openTime": "10:30",
+  "closeTime": "21:30",
+  "tags": ["美食"],
+  "intro": "室友推荐，油泼面很正宗"
+}
+```
+
+**响应**：同 9.5 的 `PoiBrief`，`id` 从 `900001` 起递增（与种子数据的 id 段隔开），`custom` 为 `true`。
+
+**校验**（全部回 `400 PARAM_INVALID`，`details[].field` 指向出错字段）：
+
+| 字段 | 约束 |
+|---|---|
+| `name` | 1–40 字，同城不可重名 |
+| `category` | `INDOOR` / `OUTDOOR` |
+| `lat` / `lng` | `lat ∈ [-90,90]`、`lng ∈ [-180,180]`（取地图点击位置） |
+| `price` | 0–2000 |
+| `durationMinutes` | 30–480 |
+| `openTime` / `closeTime` | `HH:mm`，且 `closeTime` 晚于 `openTime` |
+| `tags` | 最多 6 个，取值限 `人文历史` `自然风光` `美食` `夜生活` `摄影` `亲子` |
+| 每城上限 | 60 条自定义景点 |
+
+**删除**：`DELETE /api/pois/custom/{poiId}` 返回 `{ "id": 900001 }`。只能删 `custom` 为 `true` 的条目，内置景点回 `400`（`field: id`）——内置数据由种子维护，删了会让其他城市的演示缺失。已生成的行程不受影响（活动记录冗余存了景点名与坐标）。
+
+---
+
+### 9.7 页面：地图选点
+
+```
+GET /explore?city=西安&days=4&start=2026-12-31&budget=6000&party=2
+```
+
+**说明**：服务端渲染的地图选点页，整座城的景点以 JSON 内嵌（`id="poi-data"`），断网也能浏览与生成；底图按「高德 → OpenStreetMap → 无底图」降级。勾选结果存在浏览器 `sessionStorage`（`smarttrip.explore.picks.<city>`），刷新或从结果页退回都不丢。生成时把勾选的 id 作为 `mustVisit` 传给 3.1。
+
+---
+
 ## 10. 后台：策略参数（UC-09）
 
 ### 10.1 当前生效策略

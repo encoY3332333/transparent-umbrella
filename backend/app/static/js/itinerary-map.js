@@ -18,6 +18,12 @@
   var map = null;
   var latlngs = [];
   var bounds = null;
+  var baseMap = null;
+  var noteEl = document.getElementById("itinerary-map-note");
+
+  function note(text) {
+    if (noteEl) noteEl.textContent = text;
+  }
 
   function escapeHtml(value) {
     return String(value)
@@ -31,7 +37,7 @@
     if (!map) return;
     map.invalidateSize();
     if (latlngs.length > 1) {
-      map.fitBounds(bounds, { padding: [26, 26] });
+      map.fitBounds(bounds, { padding: [26, 26], animate: false });
     }
   }
 
@@ -42,6 +48,11 @@
     L.Icon.Default.imagePath = "/static/vendor/leaflet/images/";
     map = L.map(el, { scrollWheelZoom: false });
     map.setView([points[0].lat, points[0].lng], 13);
+
+    // 底图与地图选点页共用 base-map.js（高德 → OSM → 无底图），点位与路线与底图无关
+    if (window.SmartTripBaseMap) {
+      baseMap = window.SmartTripBaseMap.attach(map, { onNote: note });
+    }
 
     var dayGroups = {};
     points.forEach(function (point, index) {
@@ -83,13 +94,17 @@
 
     bounds = L.latLngBounds(latlngs);
     if (latlngs.length > 1) {
-      map.fitBounds(bounds, { padding: [26, 26] });
+      map.fitBounds(bounds, { padding: [26, 26], animate: false });
     }
     window.addEventListener("resize", refreshMap);
   }
 
   window.addEventListener("itinerary-map-show", function () {
     setTimeout(function () {
+      if (baseMap) {
+        baseMap.detach();
+        baseMap = null;
+      }
       if (map) {
         map.remove();
         map = null;

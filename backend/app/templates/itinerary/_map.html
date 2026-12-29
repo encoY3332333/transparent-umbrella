@@ -17,7 +17,7 @@
       {% endfor %}
     </ol>
   </div>
-  <p class="muted map-note">地图使用本地 Leaflet 资源；无网络时仍显示标记与路线，底图瓦片不加载。</p>
+  <p class="muted map-note" id="itinerary-map-note">地图使用本地 Leaflet 资源；底图优先高德，连不上自动换 OpenStreetMap，仍不通则只显示标记与路线。</p>
   {% else %}
   <div class="notice notice-warn map-fallback">
     <strong>地图暂不可用</strong>

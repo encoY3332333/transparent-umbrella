@@ -57,11 +57,14 @@ class GenerateRequest(BaseModel):
     origin_city: str | None = Field(default=None, max_length=64)
     party_type: str | None = None
     preference_tags: list[str] = Field(default_factory=list, max_length=6)
-    must_visit: list[int] = Field(default_factory=list)
+    # int 是 POI id（docs/api.md 2.1 契约），str 是景点名称：
+    # 用户在页面上看到的是「西湖」而不是 205，只收 id 会让必去/必避在演示时
+    # 直接 400。名称由路由按该城市 POI 池解析成 id，解析失败给可读提示。
+    must_visit: list[int | str] = Field(default_factory=list)
     # 别名必须手写：`to_camel("avoid_poi")` 得到的是 `avoidPoi`，
     # 而 docs/api.md 2.1 的契约写的是 `avoidPOI`。不指定的话前端照文档传会被
     # `extra="forbid"` 直接打回 `PARAM_INVALID`——字段名对不上的报错极难排查。
-    avoid_poi: list[int] = Field(
+    avoid_poi: list[int | str] = Field(
         default_factory=list, alias="avoidPOI", serialization_alias="avoidPOI"
     )
 
@@ -85,11 +88,13 @@ class GenerateRequest(BaseModel):
                     )
                 ],
             )
-        overlap = set(self.must_visit) & set(self.avoid_poi)
+        # 必去/必避可能是 id 也可能是名称，统一转 str 比较
+        # （int/str 混在一个 set 里 sorted 会抛 TypeError）。
+        overlap = {str(x) for x in self.must_visit} & {str(x) for x in self.avoid_poi}
         if overlap:
             raise BusinessError(
                 code=ErrorCode.CONDITION_MUST_VISIT_CONFLICT,
-                details=[_field("mustVisit", f"与 avoidPOI 重复的 id：{sorted(overlap)}")],
+                details=[_field("mustVisit", f"与 avoidPOI 重复：{sorted(overlap)}")],
             )
         return self
 
@@ -108,6 +113,10 @@ class ActivityOut(BaseModel):
     poi_id: int
     poi_name: str
     category: str
+    # 类别中文名：页面直接展示，不再让用户看到 INDOOR / OUTDOOR 这种内部枚举
+    category_label: str = ""
+    # 这一项是不是用户在「地图选点」里点名的必去景点（结果页据此标徽标）
+    must_visit: bool = False
     start_time: str
     end_time: str
     start_minute: int
@@ -213,3 +222,38 @@ class GenerateResponse(BaseModel):
 def _field(name: str, reason: str) -> FieldError:
     """`BusinessError.details` 的元素，前端据此标红具体输入框。"""
     return FieldError(field=name, reason=reason)
+
+
+class AdjustActivityIn(BaseModel):
+    """调整请求里的一个活动。
+
+    `poi_id` 只在「替换」时传：前端把用户选的候选景点带上来，
+    服务端据此改 `poi_id/poi_name/category/price`，其余字段（时长、通勤）沿用原活动。
+    """
+
+    model_config = _camel()
+
+    id: int = Field(description="活动 id，必须属于该行程")
+    poi_id: int | None = Field(default=None, description="替换成的景点 id；不传表示不变")
+    locked: bool = Field(default=False, description="是否锁定（锁定后重排保持原位）")
+
+
+class AdjustDayIn(BaseModel):
+    """一天的新顺序：`activities` 的数组顺序即调整后的游览顺序。"""
+
+    model_config = _camel()
+
+    day_index: int = Field(ge=0, description="第几天，从 0 开始")
+    activities: list[AdjustActivityIn] = Field(default_factory=list)
+
+
+class AdjustRequest(BaseModel):
+    """`POST /api/itineraries/{id}/adjust` 的请求体。
+
+    整棵树一起提交（而不是逐个「上移/下移」指令）：前端已经有一份完整的本地排序，
+    提交整棵树语义最直接，也天然支持「删掉某个活动」——没出现在请求里的活动即删除。
+    """
+
+    model_config = _camel()
+
+    days: list[AdjustDayIn] = Field(min_length=1, description="按天给出新的活动顺序")

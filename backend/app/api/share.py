@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import datetime, time, timedelta
-from zoneinfo import ZoneInfo
+from datetime import datetime, time, timedelta, timezone, tzinfo
+from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Request, Response
 from sqlalchemy import select
@@ -23,7 +24,16 @@ from app.services.share_service import ShareService
 
 router = APIRouter(tags=["share"])
 
-CST = ZoneInfo("Asia/Shanghai")
+# Windows 不自带 IANA 时区库，未装 tzdata 包时 ZoneInfo("Asia/Shanghai") 会抛
+# ZoneInfoNotFoundError 并让整个应用在导入阶段挂掉；这里退回固定 UTC+8
+# （中国不实行夏令时，两者等价），保证免安装包与任意开发机都能正常启动。
+# 类型先声明成 tzinfo：两个分支一个是 ZoneInfo、一个是 timezone，
+# 不声明的话 mypy 会把变量定型成 ZoneInfo 再报赋值不兼容。
+CST: tzinfo
+try:
+    CST = ZoneInfo("Asia/Shanghai")
+except (ZoneInfoNotFoundError, KeyError, OSError):
+    CST = timezone(timedelta(hours=8), name="Asia/Shanghai")
 
 
 def _get_itinerary(session: Session, itinerary_id: int) -> Itinerary:
@@ -33,7 +43,7 @@ def _get_itinerary(session: Session, itinerary_id: int) -> Itinerary:
     return rows[0]
 
 
-def _assert_can_view(itinerary: Itinerary, tourist) -> None:
+def _assert_can_view(itinerary: Itinerary, tourist: Any) -> None:
     """已保存的行程只允许本人查看；匿名生成（tourist_id=None）仍可公开分享。"""
     if itinerary.tourist_id is not None and (tourist is None or tourist.id != itinerary.tourist_id):
         raise BusinessError(ErrorCode.FORBIDDEN, message="无权查看该行程")

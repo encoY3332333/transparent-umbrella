@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
+from typing import Any
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 
@@ -95,7 +96,7 @@ class TouristOut(BaseModel):
     hasPreference: bool = False
 
     @classmethod
-    def from_model(cls, tourist) -> TouristOut:
+    def from_model(cls, tourist: Any) -> TouristOut:
         return cls(
             id=tourist.id,
             phone=mask_phone(tourist.phone),
@@ -132,7 +133,7 @@ class PreferenceOut(BaseModel):
     updatedAt: datetime
 
     @classmethod
-    def from_model(cls, tourist) -> PreferenceOut:
+    def from_model(cls, tourist: Any) -> PreferenceOut:
         return cls(
             id=tourist.id,
             preferenceTags=tourist.preference_tags,

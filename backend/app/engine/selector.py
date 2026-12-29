@@ -39,6 +39,10 @@ class Poi:
     capacity: int
     tags: tuple[str, ...]
     status: str
+    # 下面两个是「用户自己添加的景点」带进来的展示字段：引擎不读，
+    # 但地图页/详情页需要按用户填的时长与介绍展示，而不是再猜一遍。
+    duration_minutes: int | None = None
+    intro: str = ""
 
 
 @dataclass(frozen=True)
