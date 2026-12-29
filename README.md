@@ -4,7 +4,7 @@
 
 > 智能旅游规划系统（SmartTrip）——输入出发地、目的地、时间与预算，结合天气、历史游览人数与当地活动，自动编排一份可执行、可调整的旅行行程。
 
-![status](https://img.shields.io/badge/status-v0.1.0--planning-blue)
+![status](https://img.shields.io/badge/status-demo--ready-blue)
 ![course](https://img.shields.io/badge/course-软件工程与项目管理-green)
 ![license](https://img.shields.io/badge/license-MIT-yellow)
 
@@ -22,15 +22,15 @@ SmartTrip 把这些重复劳动自动化。用户只需输入少量条件，系�
 
 | 编号 | 功能 | 优先级 | 状态 |
 |---|---|---|---|
-| F1 | 游客登录与偏好建档 | P0 | 规划中 |
-| F2 | 出行条件录入与校验 | P0 | 规划中 |
-| F3 | 智能行程生成（核心） | P0 | 规划中 |
-| F4 | 行程可视化与预算明细 | P0 | 规划中 |
-| F5 | 行程局部调整 | P1 | 规划中 |
-| F6 | 行程收藏与分享 | P1 | 规划中 |
-| F7 | 规划反馈 | P1 | 规划中 |
-| F8 | POI 与活动数据维护 | P2 | 规划中 |
-| F9 | 推荐策略参数配置 | P2 | 规划中 |
+| F1 | 游客登录与偏好建档 | P0 | ✅ 已实现 |
+| F2 | 出行条件录入与校验 | P0 | ✅ 已实现 |
+| F3 | 智能行程生成（核心） | P0 | ✅ 已实现 |
+| F4 | 行程可视化与预算明细 | P0 | ✅ 已实现 |
+| F5 | 行程局部调整 | P1 | ✅ 已实现（真实化在 PR #78） |
+| F6 | 行程收藏与分享 | P1 | ✅ 已实现 |
+| F7 | 规划反馈 | P1 | ✅ 已实现 |
+| F8 | POI 与活动数据维护 | P2 | 🟡 演示用 seed 兜底，后台维护待做 |
+| F9 | 推荐策略参数配置 | P2 | ✅ 已实现（管理员策略页） |
 
 详细需求见 [`docs/srs/`](./docs/srs/)。
 
@@ -40,9 +40,9 @@ SmartTrip 把这些重复劳动自动化。用户只需输入少量条件，系�
 |---|---|---|
 | 文档基线 | SRS v1.0（14 张 UML 图已嵌入）、架构说明、接口清单、7 份 ADR | ✅ 已冻结 |
 | 协作规范 | 附件 3 协作规范、Issue/PR 模板、CODEOWNERS、Commit 信息校验、交叉评审指南 | ✅ 已生效 |
-| 任务拆分 | [17 个 Issue](https://github.com/encoY3332333/transparent-umbrella/issues?q=is%3Aissue) 分入 5 个 Milestone，共 92 人时，已指派到 3 人 | ✅ 已创建，已关闭 11 个 |
-| 工程基线 | `backend/` FastAPI + Jinja2 单体、**210 个测试用例**、5 个 CI job | ✅ 已跑通（#1 已关闭） |
-| 协作实跑 | 截至 2026-11-16：**23 个已合并 PR**（A 6 / B 15 / C 2）、行内评审 41 条 | 🟡 进行中（#49 待第三方 Approve） |
+| 任务拆分 | 21 个 Issue 全部关闭，分入 5 个 Milestone，已指派到 3 人 | ✅ 已创建并全部关闭 |
+| 工程基线 | `backend/` FastAPI + Jinja2 单体、**345 个测试用例**、5 个 CI job | ✅ 已跑通 |
+| 协作实跑 | 截至 2026-12-24：**44 个已合并 PR**（A 14 / B 19 / C 11）、行内评审 77 条 | ✅ 达标；#78 待修 CI 后合并 |
 
 - 版本发布：[`v0.1.0`](https://github.com/encoY3332333/transparent-umbrella/releases/tag/v0.1.0)（2026-11-11，需求基线 + 工程规范）
 - 任务看板：[Issues](https://github.com/encoY3332333/transparent-umbrella/issues) · [Milestones](https://github.com/encoY3332333/transparent-umbrella/milestones)
@@ -70,11 +70,9 @@ SmartTrip 把这些重复劳动自动化。用户只需输入少量条件，系�
 
 ## 快速开始
 
-> ✅ **当前版本 v0.1.0-alpha：工程骨架已跑通**。健康检查、首页、静态资源、Alembic 基线迁移、
-> 统一错误响应、外部调用代理基类与测试全部就位，CI 里 `Backend (Python 3.11)` 与
-> `Templates (Jinja2)` 两个 job 已由「跳过」变为「真实执行」。
->
-> 业务功能（登录、条件录入、行程生成……）按 [14 个 Issue](https://github.com/encoY3332333/transparent-umbrella/issues) 逐步落地。
+> ✅ **当前已具备完整主链路**：登录与偏好、条件录入与校验、行程生成、结果页（时间轴 + 地图 + 预算）、
+> 行程调整、保存/分享/ICS、规划反馈、管理员策略。演示登录页与产品首页已随 #74 合并；
+> 行程调整真实化、必去项必落位、中文景点名等演示修复在 PR #78 中，待 CI 修绿后合并。
 
 ### 环境要求
 
@@ -106,7 +104,7 @@ uvicorn app.main:app --reload --port 8000
 打开 http://localhost:8000 即可访问。接口文档在 http://localhost:8000/docs（FastAPI 自动生成，与 `docs/api.md` 同源）。
 
 > 首次启动会自动创建 SQLite 文件；切换到 MySQL 只需把 `.env` 里的 `DATABASE_URL` 改成 `mysql+pymysql://...` 并 `pip install -e ".[mysql]"`，再执行一次 `alembic upgrade head`。
-> 演示 POI 数据在 `backend/app/seed/pois.json`，由 Issue #12 的数据导入脚本读入（当前尚未接入）。
+> 演示 POI 数据在 `backend/app/seed/pois.json`；POI 表不可用时后端会直接读该文件兜底，UC-08 的正式导入/维护仍待做。
 
 ### 常用命令
 
