@@ -10,8 +10,8 @@
         {% if day.play_minutes %}
         {# 当天的时间安排：用户抱怨过「选了 10 小时却只排 3 小时」，
            所以把「当天几点到几点」和「真正在景点里的时长」分开写清楚 #}
-        {% set _first = day.activities[0].startTime %}
-        {% set _last = day.activities[-1].endTime %}
+        {% set _first = day.activities[0].start_time %}
+        {% set _last = day.activities[-1].end_time %}
         <span class="day-hours">{{ _first }}–{{ _last }} · 游览 {{ "%.1f"|format(day.play_minutes / 60) }} 小时 · {{ day.activities|length }} 个点</span>
         {% endif %}
       </span>
