@@ -20,6 +20,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, time, timedelta
 
+from app.engine import geo
 from app.engine.scorer import (
     OUTDOOR_CATEGORIES,
     Scorer,
@@ -46,6 +47,16 @@ REST_MINUTES = 15
 # BR-07
 MUST_VISIT_BONUS = 10.0
 LONG_TRANSFER_MINUTES = 60
+
+# 地理片区约束（Issue #86）。原来的实现里所有点都按 30 分钟通勤算，
+# 距离这一维被抹平，才会出现「城东和城西排进同一个上午」。
+# 同一天的活动默认落在同一片区内，超出留给别的天；单段跨距另有硬上限。
+DAY_RADIUS_KM = 15.0  # 单日片区半径（同一天活动的最近邻距离上限）
+DAY_RADIUS_RELAXED_KM = 40.0  # 当天不足 2 个活动时的放宽半径，避免空天
+MAX_LEG_KM = 50.0  # 相邻两个活动的单段跨距上限
+# 就近串联的评分折扣：离当天已排点越远，排序越靠后（最多扣 0.30 分）。
+GEO_PENALTY_PER_KM = 0.02
+GEO_PENALTY_CAP = 0.30
 
 # BR-09
 CROWD_BUSY_THRESHOLD = 80
@@ -92,6 +103,9 @@ class DayPlan:
     free_slot: bool = False
     free_slot_hint: list[str] = field(default_factory=list)
     total_minutes: int = 0
+    # 当天所有活动的最大两两距离（公里）；不足两点或坐标缺失时为 0。
+    # 用于推荐理由里说明「这一天在多大范围内活动」，让用户看得出是按片区排的。
+    span_km: float = 0.0
 
     @property
     def activity_count(self) -> int:
@@ -228,6 +242,9 @@ class Packer:
                 day_start=day_start,
                 max_activities=max_activities,
                 must_poi_ids=must_poi_ids,
+                # 只有最后一天才允许为「不空天」放宽片区：
+                # 前面几天放宽会把远点硬塞进来，而它本可以留给后面的天。
+                relax_allowed=offset == days - 1,
             )
             day_plans.append(plan)
             # 已排入的 POI 从池子里移除，避免同一次行程内重复安排
@@ -255,6 +272,7 @@ class Packer:
         day_start: time,
         max_activities: int | None = None,
         must_poi_ids: frozenset[int] = frozenset(),
+        relax_allowed: bool = True,
     ) -> DayPlan:
         plan = DayPlan(day=day)
         cursor = _minutes(day_start)
@@ -262,6 +280,10 @@ class Packer:
         prev: Poi | None = None
         walking_since_rest = 0
         pool = list(candidates)
+        # 当天已排的 POI（带坐标），用于片区半径与就近评分。
+        day_pois: list[Poi] = []
+        # 0 = 严格片区半径；1 = 放宽（当天不足 2 个活动）；2 = 不限片区（保底不空天）。
+        relax = 0
 
         while cursor < day_limit and (
             max_activities is None or len(plan.activities) < max_activities
@@ -280,6 +302,8 @@ class Packer:
                     matrix=matrix,
                     day_limit=day_limit,
                     walking_since_rest=walking_since_rest,
+                    day_pois=day_pois,
+                    relax=relax,
                 )
                 if slot is None:
                     continue
@@ -296,10 +320,17 @@ class Packer:
                     # 必去项是用户硬要求：同一天里只要装得下就先装它，
                     # 不然「均衡线」会为了少跑几公里把它挤掉。
                     total += MUST_VISIT_BONUS
+                # 就近串联：同一天里离已排点越远，排序越靠后。
+                total -= self._geo_penalty(cand.poi, day_pois)
                 if best is None or total > best.score:
                     best = replace(slot, score=total)
 
             if best is None:
+                if relax_allowed and relax < 2 and len(plan.activities) < MIN_ACTIVITIES_PER_DAY:
+                    # 片区太严导致最后一天只有 0–1 个点：放宽一次再找，
+                    # 宁可多跑几公里，也不要让整趟行程少一天。
+                    relax += 1
+                    continue
                 break
 
             # 推到开放时间 / 用餐结束 / 拥挤错峰之后，中间的空档算自由时间，
@@ -330,9 +361,15 @@ class Packer:
             walking_since_rest = 0 if needs_rest else best.walk_after
             cursor = end + (REST_MINUTES if needs_rest else 0)
             prev = poi
+            day_pois.append(poi)
             pool.remove(best.cand)
+            if len(plan.activities) >= MIN_ACTIVITIES_PER_DAY:
+                # 已经有两个点、这一天不算空，后面的点重新按严格片区收，
+                # 避免「放宽一个远点以后一路把远点都收进来」。
+                relax = 0
 
         plan.total_minutes = cursor - _minutes(day_start)
+        plan.span_km = round(geo.span_km(day_pois), 1)
         if plan.activity_count < MIN_ACTIVITIES_PER_DAY:
             # 活动不足：保留已排的，并标记自由时段（Issue #6 验收标准第 6 条）
             plan.free_slot = True
@@ -360,6 +397,8 @@ class Packer:
         matrix: Mapping[tuple[int, int], int],
         day_limit: int,
         walking_since_rest: int,
+        day_pois: Sequence[Poi] = (),
+        relax: int = 0,
     ) -> _Slot | None:
         """尝试把候选放进从 `cursor` 开始的这一天。
 
@@ -367,6 +406,9 @@ class Packer:
         关键点：遇到用餐窗口 / 拥挤高峰 / 还没开门时**顺延**而不是放弃，
         顺延后仍然放不下才返回 `None`——否则 09:00 开始第一个 90 分钟的活动
         必然撞上 11:30 的午休，一整天就再也排不进第二个活动了。
+
+        `day_pois` / `relax` 是地理片区约束（Issue #86）：当天已有活动时，
+        新点必须落在同一片区内，除非这一天还没凑够两个点（`relax` 逐级放大）。
         """
         poi = cand.poi
 
@@ -376,6 +418,22 @@ class Packer:
         # 极少数室内点、四天行程被空成一天一个景点。
         if is_outdoor(poi) and weather is not None and is_weather_hostile(weather):
             return None
+
+        # 地理片区：同一天的活动不跨区（放松档除外）。
+        if relax < 2 and geo.has_coords(poi):
+            if prev is not None:
+                leg_km = geo.pair_km(prev, poi)
+                if leg_km is not None and leg_km > MAX_LEG_KM:
+                    return None
+            if day_pois:
+                radius = DAY_RADIUS_KM if relax == 0 else DAY_RADIUS_RELAXED_KM
+                near_km = geo.nearest_km(poi, day_pois)
+                if near_km is not None and near_km > radius:
+                    return None
+                # 链式邻近还不够：A—B 各 14 公里、B—C 各 14 公里，
+                # 整天的跨度会到 28 公里，用户实际是在两片区域之间折返。
+                if geo.span_km([*day_pois, poi]) > radius * 1.6:
+                    return None
 
         travel = self._travel_minutes(matrix, prev, poi)
         arrive = max(cursor + travel, _minutes(_parse_time(poi.open_time)))
@@ -433,11 +491,36 @@ class Packer:
     # ------------------------------------------------------------ 辅助
     @staticmethod
     def _travel_minutes(matrix: Mapping[tuple[int, int], int], prev: Poi | None, poi: Poi) -> int:
-        """通勤时长。矩阵缺项时给保守估计，而不是 0——
-        给 0 会让「没数据」的 POI 显得很近，把距离约束架空。"""
+        """通勤时长：路网矩阵优先，缺项按直线距离估算。
+
+        原来的实现对缺项一律给 30 分钟，等于把距离这一维抹平——
+        5 公里和 45 公里都算 30 分钟，自然会把远点排进同一天。
+        现在缺项用 `geo.road_minutes` 按直线距离换算；连坐标都没有的脏数据
+        才退回 30 分钟保守值（既不当成很近，也不当成无限远）。
+        """
         if prev is None or prev.id == poi.id:
             return 0
-        return int(matrix.get((prev.id, poi.id), 30))
+        known = matrix.get((prev.id, poi.id))
+        if known is not None:
+            return int(known)
+        km = geo.pair_km(prev, poi)
+        if km is None:
+            return 30
+        return geo.road_minutes(km)
+
+    @staticmethod
+    def _geo_penalty(poi: Poi, day_pois: Sequence[Poi]) -> float:
+        """离当天已排点越远，评分越低（最多扣 `GEO_PENALTY_CAP`）。
+
+        这不是硬约束，而是排序偏好：同样可行的两个点，先排近的那个，
+        一天的动线自然收拢成一条街，而不是在城市里来回穿。
+        """
+        if not day_pois:
+            return 0.0
+        near = geo.nearest_km(poi, day_pois)
+        if near is None:
+            return 0.0
+        return min(GEO_PENALTY_CAP, near * GEO_PENALTY_PER_KM)
 
     @staticmethod
     def _after_meal(start: int, end: int) -> int | None:
@@ -496,6 +579,14 @@ def build_reasons(
     if long_legs:
         preview = "、".join(f"{a.name}（{a.travel_minutes} 分钟）" for a in long_legs[:2])
         reasons.append(f"已标注长距离通勤：{preview}（依据：实时路况 BR-07）")
+
+    spread_days = [d for d in plans if d.activity_count >= 2 and d.span_km > 0]
+    if spread_days:
+        widest = max(spread_days, key=lambda d: d.span_km)
+        reasons.append(
+            f"按片区排程：{widest.day.strftime('%m-%d')} 的活动集中在 {widest.span_km:.1f} 公里内，"
+            f"跨区景点已拆到不同天（依据：单日片区半径 {DAY_RADIUS_KM:.0f} 公里）"
+        )
 
     order = sorted(
         (

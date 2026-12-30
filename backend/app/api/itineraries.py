@@ -24,10 +24,12 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app.adapters.weather import get_weather_adapter, weather_text
 from app.api.deps import plan_service_dep
 from app.core.config import get_settings
 from app.core.deps import DbDep
 from app.core.errors import BusinessError, ErrorCode
+from app.engine import geo
 from app.engine.budget_iterator import BudgetIterator, CostInputs
 from app.engine.protocols import Conflict, PlanContext, Requirement
 from app.engine.selector import Poi
@@ -91,18 +93,43 @@ def _requirement(payload: GenerateRequest, pois: Sequence[Poi], session: Session
     )
 
 
+def _city_center(pois: Sequence[Poi]) -> tuple[float | None, float | None]:
+    """城市中心 = 该城 POI 的平均坐标。天气接口按经纬度查，不用城市名猜。"""
+    valid = [poi for poi in pois if geo.has_coords(poi)]
+    if not valid:
+        return None, None
+    return (
+        sum(poi.lat for poi in valid) / len(valid),
+        sum(poi.lng for poi in valid) / len(valid),
+    )
+
+
 def _context(requirement: Requirement, pois: Sequence[Poi], session: Session) -> PlanContext:
-    """组装上下文：POI 池 + 当前生效的策略权重。
+    """组装上下文：POI 池 + 当前生效的策略权重 + 天气预报。
 
     **权重每次生成都从 UC-09 的策略表取**（`StrategyService` 内部带 60 秒缓存，
     发布/回滚时主动失效），而不是在进程启动时读一次——这正是 AC-1
     「保存后 5 秒内新参数对新发起的规划生效」的实现方式。
+
+    **天气在这里取一次**（Issue #86）：之前 `weather_by_day` 恒为空，
+    BR-08 与天气权重 0.25 都没真正生效。取不到真实预报时适配器回落演示预报，
+    并在 `degraded_sources` 里标 `weather:demo`，页面上会写明「演示天气」。
     """
     strategy = StrategyService(session).current()
+    lat, lng = _city_center(pois)
+    forecast = get_weather_adapter(get_settings()).forecast(
+        requirement.city,
+        requirement.start_date,
+        requirement.days,
+        lat=lat,
+        lng=lng,
+    )
     return PlanContext(
         requirement=requirement,
         pois=tuple(pois),
         strategy_weights=strategy.engine_weights(),
+        weather_by_day={day: code for day, code in forecast.by_day.items()},
+        degraded_sources=forecast.degraded,
     )
 
 
@@ -140,8 +167,29 @@ def _load(session: Session, itinerary_ids: list[int]) -> list[Itinerary]:
     return list(session.execute(stmt).scalars().all())
 
 
+def _weather_view(itinerary: Itinerary) -> tuple[dict[int, str | None], dict[int, str | None]]:
+    """给详情页补上每天的天气（Issue #86）。
+
+    这里不落库：天气是「预报」，生成时算过一遍，展示时按同一 key 直接命中
+    适配器缓存（1 小时）；取不到真实预报时用确定性演示预报，同一天永远是同一个结果。
+    缓存过期也不会让页面上的天气和排程依据打架——演示源本身是确定性的。
+    """
+    forecast = get_weather_adapter(get_settings()).forecast(
+        itinerary.city,
+        itinerary.start_date,
+        itinerary.days,
+    )
+    codes: dict[int, str | None] = {}
+    texts: dict[int, str | None] = {}
+    for day in itinerary.day_plans:
+        codes[day.day_index] = forecast.code_of(day.day_date)
+        texts[day.day_index] = weather_text(forecast, day.day_date)
+    return codes, texts
+
+
 def _to_out(itinerary: Itinerary, conflicts: list[Conflict]) -> ItineraryOut:
     day_warnings: dict[int, list[str]] = defaultdict(list)
+    weather_codes, weather_texts = _weather_view(itinerary)
     for conflict in conflicts:
         # 只把「具体某一天」的冲突挂到那天；跨天冲突（如总预算超支）
         # 留在方案级，挂到某一天会让人以为那天有问题。
@@ -179,6 +227,8 @@ def _to_out(itinerary: Itinerary, conflicts: list[Conflict]) -> ItineraryOut:
             ],
             # 一天一个活动都没有 = 这天没排上，前端要显示「空闲」占位与建议
             free_slot=not day.activities,
+            weather=weather_codes.get(day.day_index),
+            weather_text=weather_texts.get(day.day_index),
         )
         for day in itinerary.day_plans
     ]
