@@ -50,3 +50,22 @@
 ## 界面参考
 
 SRS 第 5 章 S7 界面说明。
+
+## 实现情况（2026-12-30）
+
+已按当前 seed 数据架构落地后台 POI 维护的最小闭环：
+
+- `GET/POST /api/admin/pois`、`PUT /api/admin/pois/{id}`、
+  `PATCH /api/admin/pois/{id}/status`、`GET /api/admin/pois/{id}`；
+- `POST /api/admin/pois/import` 批量 CSV 导入，逐行返回失败行号与原因；
+- `GET /api/admin/pois/audit` 变更日志（`poi_audit_log`，180 天清理）；
+- `/admin/poi` 列表、筛选、编辑、新增、发布/下架、导入、日志页面；
+- seed 数据通过 `poi_admin_record` 覆盖层维护，不做 511 条数据搬迁；
+  后台新增景点从 `600000` 开始编号；前台候选池会合并覆盖并过滤非 PUBLISHED；
+- 测试：`backend/tests/test_admin_poi_api.py`。
+
+以下验收项暂未纳入本轮，答辩需如实说明：
+
+- 地址与经纬度一致性复核（当前没有 MapAdapter / 地址字段，只校验坐标范围）；
+- 停用后已有行程中的「已停业」视觉标记（候选池已不再选它）；
+- 管理员角色鉴权（沿用现有后台策略接口的演示口径，未接入管理员角色）。

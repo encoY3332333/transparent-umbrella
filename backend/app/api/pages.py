@@ -712,3 +712,18 @@ def admin_strategy(request: Request, session: DbDep) -> HTMLResponse:
             threshold_labels=THRESHOLD_LABELS,
         ),
     )
+
+
+@router.get("/admin/poi", response_class=HTMLResponse)
+def admin_poi_page(request: Request) -> HTMLResponse:
+    """后台 POI 维护页（UC-08 / SRS 第 5 章 S7）。
+
+    首屏壳子由服务端渲染，列表/筛选/编辑/导入走 `/api/admin/pois`，
+    与前台演示数据共用一份 API，避免模板里再拼一份逻辑。
+    """
+    templates: Jinja2Templates = request.app.state.templates
+    return templates.TemplateResponse(
+        request,
+        "admin/poi.html",
+        _context(request),
+    )
