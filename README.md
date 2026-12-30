@@ -54,7 +54,7 @@ SmartTrip 把这些重复劳动自动化。用户只需输入少量条件，系�
 | 文档基线 | SRS v1.0（14 张 UML 图已嵌入）、架构说明、接口清单、7 份 ADR | ✅ 已冻结 |
 | 协作规范 | 附件 3 协作规范、Issue/PR 模板、CODEOWNERS、Commit 信息校验、交叉评审指南 | ✅ 已生效 |
 | 任务拆分 | 21 个 Issue 全部关闭，分入 5 个 Milestone，已指派到 3 人 | ✅ 已创建并全部关闭 |
-| 工程基线 | `backend/` FastAPI + Jinja2 单体、**416 个测试用例**（覆盖率 92.7%，engine ≥ 73% / services ≥ 82%）、5 个 CI job（含 mypy 硬门禁） | ✅ 已跑通 |
+| 工程基线 | `backend/` FastAPI + Jinja2 单体、**417 个测试用例**（覆盖率 92.7%，engine ≥ 73% / services ≥ 82%）、5 个 CI job（含 mypy 硬门禁） | ✅ 已跑通 |
 | 协作实跑 | 截至 2026-12-30：**49 个已合并 PR** / 13 个关闭未合并 / 0 个开放、行内评审 77 条 | ✅ 达标 |
 
 - 版本发布：[`v0.3.0`](https://github.com/encoY3332333/transparent-umbrella/releases/tag/v0.3.0)（2026-12-30，第三阶段交付，附 Windows 免安装包与源码包） · 早期 [`v0.1.0`](https://github.com/encoY3332333/transparent-umbrella/releases/tag/v0.1.0)（需求基线 + 工程规范）

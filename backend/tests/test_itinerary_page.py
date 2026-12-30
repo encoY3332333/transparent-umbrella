@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from datetime import UTC, date, datetime
 
@@ -169,6 +170,46 @@ def test_detail_renders_map_when_coordinates_exist(
     assert "leaflet.css" in body
     assert "陕西历史博物馆" in body
     assert "大雁塔" in body
+
+
+def test_map_legend_items_can_locate_and_highlight_on_map(
+    page_client: TestClient, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """景点列表项与地图 marker 一一对应，点击可定位并高亮橙色地标。"""
+
+    class FakePoi:
+        def __init__(self, poi_id: int, name: str, lat: float, lng: float) -> None:
+            self.id = poi_id
+            self.name = name
+            self.lat = lat
+            self.lng = lng
+
+    itinerary = _seed(db)
+    monkeypatch.setattr(
+        PoiRepository,
+        "read_pois",
+        lambda self, session, city: [
+            FakePoi(205, "陕西历史博物馆", 34.22, 108.94),
+            FakePoi(206, "大雁塔", 34.20, 108.96),
+        ],
+    )
+    body = page_client.get(f"/itineraries/{itinerary.id}").text
+    # 列表项带连续索引，与 map_points / Leaflet markers 顺序一致
+    indexes = [int(x) for x in re.findall(r'data-point-index="(\d+)"', body)]
+    assert indexes == list(range(len(indexes)))
+    assert len(indexes) >= 2
+    assert 'role="button" tabindex="0"' in body
+    assert 'id="itinerary-map-legend"' in body
+
+    # 静态资源提供「点击定位居中 + 橙色地标」实现
+    js = page_client.get("/static/js/itinerary-map.js").text
+    assert "selectPoint" in js
+    assert "map.flyTo" in js
+    assert "trip-pin-active" in js
+    assert "setIcon" in js
+    css = page_client.get("/static/css/app.css").text
+    assert ".trip-pin-active-dot" in css
+    assert "#f97316" in css
 
 
 def test_map_segments_do_not_cross_days(
