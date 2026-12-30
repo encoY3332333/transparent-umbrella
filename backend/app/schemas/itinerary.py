@@ -126,6 +126,9 @@ class ActivityOut(BaseModel):
     long_transfer: bool
     crowd_index: int | None
     crowd_shifted: bool
+    # 拥挤度是否来自演示人流（degraded 含 traffic:demo）；页面据此标注「演示人流」，
+    # 不把模拟数据冒充真实客流。无拥挤度时恒为 False。
+    crowd_demo: bool = False
     locked: bool
     # 有 ERROR/WARN 冲突指向这一天的这个活动时才会有值
     warnings: list[str] = Field(default_factory=list)

@@ -606,6 +606,11 @@ def activity_drawer(
         )
     pois = {poi.id: poi for poi in PoiRepository().read_pois(session, itinerary.city)}
     poi = pois.get(found.poi_id)
+    try:
+        degraded = json.loads(itinerary.degraded_json or "[]")
+    except (TypeError, ValueError):
+        degraded = []
+    crowd_demo = isinstance(degraded, list) and "traffic:demo" in degraded
     return templates.TemplateResponse(
         request,
         "itinerary/_activity_drawer.html",
@@ -620,6 +625,7 @@ def activity_drawer(
                 "cost": found.price,
                 "travel_minutes": found.travel_minutes,
                 "crowd_index": found.crowd_index,
+                "crowd_demo": crowd_demo and found.crowd_index is not None,
                 "locked": found.locked,
                 "day_no": day.day_index + 1,
                 "date": day.day_date.isoformat(),

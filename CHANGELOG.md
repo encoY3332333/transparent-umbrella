@@ -5,6 +5,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- **历史人流量演示源接入生成主链路**：`app/adapters/traffic.py` 新增与天气对称的同步
+  `TrafficForecastAdapter`（真实服务优先，无 Key/失败切确定性演示人流，标
+  `degraded=("traffic:demo",)`）；`PlanContext.history_volume_by_poi` 在 `_context` 填一次，
+  `PlanService` 经 `engine.crowd.apply_crowd_index` 转成拥挤度贴到候选，让 BR-09 高峰错峰
+  与拥挤度权重 0.23 真正生效。`ActivityOut` 增 `crowdDemo`，页面拥挤标签与抽屉标注「演示」。
+  新增 `tests/test_traffic_forecast.py`，用例总数 402 → 414。
+
 ## [0.3.1] - 2026-12-30
 
 **排程重写：按片区排，天气真正进约束。** 修的是两个「说明书上有、引擎里没有」的问题——
