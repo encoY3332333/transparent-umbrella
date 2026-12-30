@@ -18,6 +18,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.adapters.traffic import (
+    BATCH_SIZE,
     TrafficForecastAdapter,
     demo_historical_volume,
     get_traffic_adapter,
@@ -114,6 +115,56 @@ class TestRealSourcePriority:
             traffic_base_url="https://traffic.example.edu/api",
         )
         assert adapter.available is False
+
+    def test_real_service_batches_at_most_50_pois(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """真实源按 BATCH_SIZE 分批，不能把超长 poiIds 一次拼进单请求。"""
+        adapter = make_adapter(
+            traffic_api_key="demo-key",
+            traffic_base_url="https://traffic.real.edu/api",
+            external_max_retries=0,
+        )
+        caps = {poi_id: 5000 for poi_id in range(1, 121)}  # 120 个 POI → 3 批
+        batch_sizes: list[int] = []
+
+        def fake_get(url: str, params: dict[str, Any], **_: Any) -> httpx.Response:
+            ids = [int(x) for x in params["poiIds"].split(",")]
+            batch_sizes.append(len(ids))
+            return httpx.Response(200, json={"data": {str(pid): pid * 10 for pid in ids}})
+
+        monkeypatch.setattr(adapter._client, "get", fake_get)
+        forecast = adapter.forecast(caps, date(2027, 1, 1))
+        assert forecast.source == "traffic"
+        assert forecast.degraded == ()
+        assert all(size <= BATCH_SIZE for size in batch_sizes)
+        assert len(batch_sizes) == 3
+        assert sum(batch_sizes) == 120
+        assert forecast.volume_by_poi == {pid: pid * 10 for pid in caps}
+
+    def test_partial_batch_failure_keeps_succeeded_batches(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """单批失败只跳过该批，其余批结果仍然保留，不整体回落演示。"""
+        adapter = make_adapter(
+            traffic_api_key="demo-key",
+            traffic_base_url="https://traffic.real.edu/api",
+            external_max_retries=0,
+        )
+        caps = {poi_id: 5000 for poi_id in range(1, 121)}
+        calls = 0
+
+        def fake_get(url: str, params: dict[str, Any], **_: Any) -> httpx.Response:
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                return httpx.Response(503)
+            ids = [int(x) for x in params["poiIds"].split(",")]
+            return httpx.Response(200, json={"data": {str(pid): pid * 10 for pid in ids}})
+
+        monkeypatch.setattr(adapter._client, "get", fake_get)
+        forecast = adapter.forecast(caps, date(2027, 1, 1))
+        assert forecast.source == "traffic"
+        assert forecast.degraded == ()
+        assert len(forecast.volume_by_poi) == 70  # 第 2 批 50 个失败，其余 50+20 成功
 
 
 class TestGeneratePipeline:

@@ -203,41 +203,48 @@ class TrafficForecastAdapter:
         capacity_by_poi: Mapping[int, int],
         start_date: date,
     ) -> TrafficForecast | None:
-        """调用真实 /traffic/historical，按批解析；任何异常都回落演示。"""
+        """按 BATCH_SIZE 分批调用真实 /traffic/historical；任何失败都回落演示。
+
+        复用 `TrafficServerAdapter` 的「每批最多 50 个 POI」约束，避免接真实服务后
+        POI 数量一多就把超长 poiIds 拼进单个请求。逐批重试、单批失败只跳过该批，
+        最后若没有任何有效数据则整体回落确定性演示人流。
+        """
         base = self._base_url.removesuffix("/api")
         url = f"{base}/traffic/historical"
         ids = sorted(capacity_by_poi)
-        payload: dict[str, Any] | None = None
+        volumes: dict[int, int] = {}
         last_error: Exception | None = None
-        for attempt in range(self._settings.external_max_retries + 1):
-            try:
-                response = self._client.get(
-                    url,
-                    params={
-                        "poiIds": ",".join(str(poi_id) for poi_id in ids),
-                        "startDate": start_date.isoformat(),
-                        "endDate": start_date.isoformat(),
-                    },
-                    headers={"key": self._api_key},
-                )
-                if response.status_code == 200:
-                    payload = response.json()
-                    break
-                last_error = RuntimeError(f"HTTP {response.status_code}")
-            except (httpx.HTTPError, ValueError) as exc:
-                last_error = exc
-            time.sleep(min(0.2 * (attempt + 1), 0.6))
-        if not isinstance(payload, dict):
-            logger.warning("历史人流接口不可用（%s），本次使用演示人流", last_error)
-            return None
-        volumes = _parse_volume_payload(payload)
+        for start in range(0, len(ids), BATCH_SIZE):
+            chunk = ids[start : start + BATCH_SIZE]
+            payload: Any = None
+            for attempt in range(self._settings.external_max_retries + 1):
+                try:
+                    response = self._client.get(
+                        url,
+                        params={
+                            "poiIds": ",".join(str(poi_id) for poi_id in chunk),
+                            "startDate": start_date.isoformat(),
+                            "endDate": start_date.isoformat(),
+                        },
+                        headers={"key": self._api_key},
+                    )
+                    if response.status_code == 200:
+                        payload = response.json()
+                        break
+                    last_error = RuntimeError(f"HTTP {response.status_code}")
+                except (httpx.HTTPError, ValueError) as exc:
+                    last_error = exc
+                time.sleep(min(0.2 * (attempt + 1), 0.6))
+            if payload is not None:
+                volumes.update(_parse_volume_payload(payload))
         valid = {pid: vol for pid, vol in volumes.items() if pid in capacity_by_poi}
         if not valid:
+            logger.warning("历史人流接口不可用（%s），本次使用演示人流", last_error)
             return None
         return TrafficForecast(
             volume_by_poi=valid,
             source="traffic",
-            note="历史人流量来自人流服务（批量按 POI 查询）",
+            note="历史人流量来自人流服务（每批最多 50 个 POI 分批查询）",
         )
 
     def _demo(
