@@ -2,13 +2,13 @@
 
 > 用途：B（刘婕 / `richkoijx`）答辩时被问到**排程引擎（#6、#7）**与 **CI 门禁（#14）**的回答底稿。
 > 口径：每个数字、每个分支名都能在 GitHub 仓库或 SDD / ADR 里指到；不写"差不多""大概"。
-> 维护日期：2026-12-17。代码以 `main` 实际内容为准，本文引用的行号会漂移，**以函数名定位**。
+> 维护日期：2026-12-30（按 v0.3.0 发布终态复核）。代码以 `main` 实际内容为准，本文引用的行号会漂移，**以函数名定位**。
 
 ---
 
 ## 一、30 秒总述（开场可以背的）
 
-> "我负责两块：一是排程引擎，把候选 POI 变成 1–3 套可执行行程，核心是**综合评分 + 贪心装箱 + 必去项锁定**；二是 CI 门禁和覆盖率基线，让三个人的代码每次 PR 都被同一套规则检查。引擎追求的是**在 10 秒预算内给出可解释、可复现的方案**，不是数学最优——这个取舍写在 ADR-003 里。CI 这边把'评审 + 5 个 job + 覆盖率下限'做成硬门禁，任何 PR 红着就合不进来。"
+> "我负责两块：一是排程引擎，把候选 POI 变成 1–3 套可执行行程，核心是**综合评分 + 贪心装箱 + 必去项锁定**；二是 CI 门禁和覆盖率基线，让三个人的代码每次 PR 都被同一套规则检查。引擎追求的是**在 10 秒预算内给出可解释、可复现的方案**，不是数学最优——这个取舍写在 ADR-003 里。CI 这边把'评审 + 5 个 job + lint/format/类型/覆盖率四项硬门禁'做成必需检查，任何 PR 红着就合不进来。"
 
 ---
 
@@ -83,7 +83,7 @@
 
 `ci.yml` 的 job：`backend` / `templates` / `lint-repo` / `perf` / `ci-summary`。
 
-- `backend`（Backend, Python 3.11）：装依赖 → `ruff check app tests` → `ruff format --check app tests` → `mypy app`（`continue-on-error: true`，类型问题只提示不拦截）→ `pytest -m "not perf"` 带覆盖率。
+- `backend`（Backend, Python 3.11）：装依赖 → `ruff check app tests` → `ruff format --check app tests` → `mypy app`（**#82 起为硬门禁**，已删 `continue-on-error: true`，报错直接让 Backend job 失败）→ `pytest -m "not perf"` 带覆盖率。
 - `templates`（Templates, Jinja2）：编译全部模板 + 检查静态资源引用，防止模板写错逃过 Python 测试。
 - `lint-repo`（Repo Conventions，仅 PR）：分支命名正则、Conventional Commits 校验、硬编码密钥扫描、文档链接检查。
 - `perf`（Perf Baseline，仅 main / 手动）：跑 `-m perf` 性能基线。
@@ -99,8 +99,8 @@
 
 - 全局 `--cov-fail-under=40`（pytest 内强制）；
 - engine + services ≥ 60%，由 `scripts/check-coverage-floor.py coverage.xml` 单独校验；
-- 当前实测：全局约 **93%**，engine + services 约 **93%**，本地全量 **329 passed**。
-- 命令口径要背准：CI 跑 `pytest -q -m "not perf"`（perf 单独跑），本地全量是 `pytest -q`（perf 一起跑，所以本地数比 CI 多）。
+- 当前实测（v0.3.0 终态）：全局 **92.7%**，engine ≥ **73%** / services ≥ **82%**（门槛 60%），`pytest -m "not perf"` 全量 **383 个用例全绿**（含参数化展开）。
+- 命令口径要背准：CI 与 README 的 383 口径都是 `pytest -m "not perf"`（含参数化展开），perf 由独立的 Perf Baseline job 跑；本地 `pytest -q` 会把 perf 一起跑、数量略多，答辩一律以 CI 口径为准。
 
 ### 3.4 门禁之外的工程治理
 
@@ -119,8 +119,8 @@
 | 必去项和省钱冲突听谁的？ | 必去优先——低价池/偏好池都强制保留必去项。 |
 | 超预算就报错吗？ | 不报错、不空方案；三步降本后仍超支就带超支金额返回，页面提示。 |
 | 多 worker 能不能提速？ | 不能——验证码和登录失败计数在 `auth_service` 进程内，Docker 固定 `--workers 1`，这是硬约束（已写进 SDD 第 7/8 章）。 |
-| 覆盖率 93% 怎么测的？ | `pytest --cov=app --cov-report=term-missing`，本地 Python 3.13 全量 329 passed；CI 另跑 coverage floor 目录门禁。 |
-| mypy 红了会拦合并吗？ | 不会，`continue-on-error: true`，类型问题只提示；硬门禁是 Ruff + pytest + 覆盖率 + CI Summary。 |
+| 覆盖率 92.7% 怎么测的？ | `pytest --cov=app --cov-report=term-missing` + `check-coverage-floor.py coverage.xml`，CI 口径 383 个用例全绿；engine ≥73% / services ≥82% 由目录门禁单独校验。 |
+| mypy 红了会拦合并吗？ | **会**。#82 删掉了 `continue-on-error: true`，`mypy app` 成为硬门禁：报错 → Backend job 失败 → CI Summary 失败 → 被保护规则拦下。门禁生效后暴露过 1 处冗余 cast（`strategy_service.py` 的 `cast(StrategyParams, cached)`）并修掉，现 72 个源文件零报错。四项硬门禁：Ruff + format + mypy + pytest/覆盖率，外加 CI Summary 必需检查。 |
 
 ---
 

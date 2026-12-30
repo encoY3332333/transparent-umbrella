@@ -109,14 +109,20 @@ with session.begin():        # 中途任何异常自动 rollback
 | 落库（`_persist`） | ✅ 单个 `with session.begin()` | 落库失败整体回滚，不会留下半个行程 |
 | 汇总 `degraded` | ❌ 事务外 | 仅进响应与 `degraded_json` 列，不参与回滚判定 |
 
-**`engine_bridge` 的转换清单**
+**`engine_bridge` 的转换清单**（2026-12-30 由 B 复核修正，逐条对照 `backend/app/services/engine_bridge.py` 与 `backend/app/services/plan_service.py`）
 
-| 方向 | 源 | 目标 | 说明 |
-|---|---|---|---|
-| 入 | `Requirement`（`engine/protocols.py`） | `PlanRequest` | 城市、天数、预算、人数、偏好标签 |
-| 入 | `PlanContext.pois` | `list[Poi]` | 引擎侧 `Poi` 是 dataclass，不是 ORM 行 |
-| 入 | `PlanContext.strategy_weights` | `Weights` | 键名映射：`preference → pref`，其余同名；`None` 时用引擎默认权重 |
-| 出 | `PlanDraft` / `ActivityDraft` | `Itinerary` / `ItineraryDay` / `Activity` | 标题、推荐理由、活动起止时间、费用、`isEstimated` |
+| 方向 | 源 | 目标 | 实现位置 | 说明 |
+|---|---|---|---|---|
+| 入 | `Requirement` + `PlanContext` | `PlanRequest`（含 `TouristProfile`） | `engine_bridge.py::_build_request()` | `start_date` / `days` / `tourist(preference_tags, budget 总预算)` / `weather_by_day` / `travel_minutes` / `party_size`；**`city` 不进 `PlanRequest`**，只由 `_title()` 用于方案标题 |
+| 入 | `PlanContext.strategy_weights` | `Weights` | `_engine_for()` → `_to_engine_weights()` | 键名映射 `preference → pref` 已在 `strategy_service.py::StrategyParams.engine_weights()` 完成，此处只做等比归一化后构造 `Weights`；`None`/空时回退启动时的默认权重 |
+| 入 | `candidates: list[Candidate]`（编排层入参） | `by_id: dict[int, Poi]` | `engine_bridge.py::plan()` | 从 `c.poi.id` 反查，查不到的活动丢弃并记日志，不塞假 POI。**不存在 `PlanContext.pois → list[Poi]` 这一步**；`PlanContext` 实际被用到的是 `weather_by_day` / `travel_matrix` / `strategy_weights` |
+| 出 | `StrategyEngine` 的 `PlanResult` | `list[PlanDraft]`（`ActivityDraft` + `Reason`） | `_to_draft()` / `_to_reasons()` | `time → 当日分钟数`（`_to_minute()`）、纯文本理由 → `Reason(text, basis="")`，不臆造规则编号 |
+| 落库 | `PlanDraft` / `ActivityDraft` | `Itinerary` / `ItineraryDay` / `Activity` | **`plan_service.py::_persist()`，不在 `engine_bridge.py`** | 标题、推荐理由、活动起止时间、费用、`crowd_index` / `long_transfer` 等；当前 `Activity` 无 `isEstimated` 字段 |
+
+> 复核结论（B，2026-12-30）：原清单 4 行里，`PlanContext.pois → list[Poi]` 在代码中不存在；
+> `preference → pref` 的键名映射发生在 `strategy_service.py` 而非本模块；
+> `PlanDraft → ORM` 属 `plan_service._persist()` 而非 `engine_bridge.py`；`city` 只用于标题。
+> 已按实现修正并补上实现位置，测试见 `backend/tests/services/test_engine_bridge.py`。
 
 **`call_budget` 的扣减位置（现状差异，务必保留这段）**
 
@@ -278,4 +284,4 @@ PROPOSED ──(应用操作，副本)──► ADJUSTED ──(用户确认)─
 - [x] 调整页明确写了"当前数据为 mock"（3.10 表）、结果页写明 HTMX 链路为真实
 - [x] 与第 4 章接口清单交叉一致（模块入口均可在 4.2 找到）
 - [x] 事务边界与代码一致（`plan_service.py:153` 的单处 `session.begin()`）
-- [ ] 待 B 复核：`engine_bridge` 转换清单是否与其实现细节一致（B 主责该文件）
+- [x] 已由 B 复核（2026-12-30）：`engine_bridge` 转换清单与实现细节一致——核对 `engine_bridge.py` / `plan_service.py` / `strategy_service.py` 后修正了 3.3 的清单（四处不符已逐条注明），结论见 3.3 复核说明
