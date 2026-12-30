@@ -9,6 +9,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from app.api import (
+    admin_poi,
     admin_strategy,
     auth,
     conditions,
@@ -30,5 +31,6 @@ api_router.include_router(share.router)
 api_router.include_router(feedback.router)
 api_router.include_router(conditions.router)
 api_router.include_router(admin_strategy.router)
+api_router.include_router(admin_poi.router)
 
 __all__ = ["api_router"]

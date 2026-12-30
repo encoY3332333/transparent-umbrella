@@ -42,7 +42,18 @@ class PoiRepository:
 
     def read_pois(self, session: Session, city: str) -> list[Poi]:
         pois = self._read_builtin(session, city)
-        return pois + _read_custom_pois(session, city)
+        # 后台覆盖层：seed 被后台编辑过的 id 不再重复出现；后台新增/覆盖的
+        # PUBLISHED 景点与 seed、自定义景点一起进入候选池。
+        admin_rows = _read_admin_rows(session)
+        overridden = {int(row.id) for row in admin_rows}
+        base = [poi for poi in pois if poi.id not in overridden]
+        target = normalize_city(city)
+        admin_pois = [
+            _admin_row_to_poi(row)
+            for row in admin_rows
+            if str(row.status) == "PUBLISHED" and normalize_city(str(row.city)) == target
+        ]
+        return base + admin_pois + _read_custom_pois(session, city)
 
     def _read_builtin(self, session: Session, city: str) -> list[Poi]:
         model = _load_model()
@@ -154,6 +165,37 @@ def _read_custom_pois(session: Session, city: str) -> list[Poi]:
             )
         )
     return result
+
+
+def _read_admin_rows(session: Session) -> list[Any]:
+    """读取后台覆盖层。老库还没有新表时返回空列表，不让前台 500。"""
+    try:
+        from app.models.poi_admin import PoiAdminRecord
+    except ImportError:  # pragma: no cover - 模型存在才走这里
+        return []
+    try:
+        return list(session.execute(select(PoiAdminRecord)).scalars().all())
+    except Exception:
+        logger.info("poi_admin_record 表尚不可用，跳过后台 POI 覆盖")
+        session.rollback()
+        return []
+
+
+def _admin_row_to_poi(row: Any) -> Poi:
+    return Poi(
+        id=int(row.id),
+        name=str(row.name),
+        city=str(row.city),
+        category=str(row.category),
+        lat=float(row.lat),
+        lng=float(row.lng),
+        open_time=str(row.open_time),
+        close_time=str(row.close_time),
+        price=float(row.price),
+        capacity=int(row.capacity or 1),
+        tags=tuple(_json_list(row.tags_json)),
+        status=str(row.status),
+    )
 
 
 def _json_list(raw: str | None) -> list[str]:

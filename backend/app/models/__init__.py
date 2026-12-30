@@ -14,10 +14,12 @@ from app.models.base import Base
 from app.models.custom_poi import CUSTOM_POI_ID_BASE, CustomPoi
 from app.models.feedback import ItineraryFeedback
 from app.models.itinerary import Activity, Itinerary, ItineraryDay
+from app.models.poi_admin import ADMIN_POI_ID_BASE, PoiAdminRecord, PoiAuditLog
 from app.models.strategy import StrategyParameter
 from app.models.tourist import Tourist
 
 __all__ = [
+    "ADMIN_POI_ID_BASE",
     "CUSTOM_POI_ID_BASE",
     "Activity",
     "Base",
@@ -25,6 +27,8 @@ __all__ = [
     "Itinerary",
     "ItineraryDay",
     "ItineraryFeedback",
+    "PoiAdminRecord",
+    "PoiAuditLog",
     "StrategyParameter",
     "Tourist",
 ]
