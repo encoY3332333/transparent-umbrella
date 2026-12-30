@@ -29,7 +29,7 @@ SmartTrip 把这些重复劳动自动化。用户只需输入少量条件，系�
 | F5 | 行程局部调整 | P1 | ✅ 已上线（上移下移、换、删、锁定后落库） |
 | F6 | 行程收藏与分享 | P1 | ✅ 已上线（保存到我的行程、7 天只读链接、导出 .ics） |
 | F7 | 规划反馈 | P1 | ✅ 已上线（标签 + 备注，落库可按行程查） |
-| F8 | POI 与活动数据维护 | P2 | 🟡 18 城 511 条种子 + 用户在地图上自建（`custom_pois`）；无独立维护后台 |
+| F8 | POI 与活动数据维护 | P2 | ✅ 18 城 511 条种子 + 地图自建景点（`custom_pois`）+ `/admin/poi` 维护后台（覆盖层/CSV 导入/变更日志，#83） |
 | F9 | 推荐策略参数配置 | P2 | ✅ 已上线（`/admin/strategy` 调权重并发布版本） |
 
 详细需求见 [`docs/srs/`](./docs/srs/)。
@@ -48,8 +48,8 @@ SmartTrip 把这些重复劳动自动化。用户只需输入少量条件，系�
 | 文档基线 | SRS v1.0（14 张 UML 图已嵌入）、架构说明、接口清单、7 份 ADR | ✅ 已冻结 |
 | 协作规范 | 附件 3 协作规范、Issue/PR 模板、CODEOWNERS、Commit 信息校验、交叉评审指南 | ✅ 已生效 |
 | 任务拆分 | 21 个 Issue 全部关闭，分入 5 个 Milestone，已指派到 3 人 | ✅ 已创建并全部关闭 |
-| 工程基线 | `backend/` FastAPI + Jinja2 单体、**374 个测试用例**（覆盖率 92.7%，engine ≥ 73% / services ≥ 82%）、5 个 CI job | ✅ 已跑通 |
-| 协作实跑 | 截至 2026-12-29：**45 个已合并 PR** / 13 个关闭未合并 / 2 个开放（#79 #81）、行内评审 77 条 | ✅ 达标 |
+| 工程基线 | `backend/` FastAPI + Jinja2 单体、**383 个测试用例**（覆盖率 92.7%，engine ≥ 73% / services ≥ 82%）、5 个 CI job（含 mypy 硬门禁） | ✅ 已跑通 |
+| 协作实跑 | 截至 2026-12-30：**49 个已合并 PR** / 13 个关闭未合并 / 0 个开放、行内评审 77 条 | ✅ 达标 |
 
 - 版本发布：[`v0.1.0`](https://github.com/encoY3332333/transparent-umbrella/releases/tag/v0.1.0)（2026-11-11，需求基线 + 工程规范）
 - 任务看板：[Issues](https://github.com/encoY3332333/transparent-umbrella/issues) · [Milestones](https://github.com/encoY3332333/transparent-umbrella/milestones)
@@ -222,10 +222,10 @@ git push -u origin feature/12-itinerary-schedule
 |---|---|---|
 | v0.1.0 Alpha | 第 8 周 | 工程基建 + F1/F2/F3/F4 可用 |
 | v0.2.0 Beta | 第 12 周 | F5/F6/F7 完成，覆盖率 ≥ 40% |
-| v0.3.0 Pre | 第 13 周 | F8/F9 后台功能 |
+| v0.3.0 | 第 13 周 | F8 POI 维护后台（#83）/ F9 策略参数 |
 | v1.0.0 | 第 16 周 | P0 全完成、P1 ≥ 70%，文档齐全 |
 
-**第三阶段（2026-12-29）实际状态**：F1–F7、F9 已上线并现场演示；F8 只差独立维护后台（数据侧由 511 条种子 + 用户自建景点覆盖）。演示形态为 Windows 免安装包（内置 runtime，双击 `START.bat` 即用），源码形态见「快速开始」。
+**第三阶段（2026-12-30）实际状态**：F1–F9 全部上线并现场演示——F8 的 POI 维护后台随 #83 合入（`/admin/poi`：列表筛选、新增/编辑、发布下架、CSV 导入、变更日志，写操作落覆盖层）。演示形态为 Windows 免安装包（内置 runtime，双击 `START.bat` 即用），源码形态见「快速开始」。
 
 ## 许可证
 

@@ -671,7 +671,7 @@ GET /api/feedback/tags
 
 ## 9. 后台：POI 管理（UC-08）
 
-> 以下接口均需管理员权限，非管理员返回 `FORBIDDEN`。
+> **鉴权口径（演示版）**：9.1–9.4、9.8、9.9 目前未接管理员角色校验，写操作的操作人取自配置项 `ADMIN_INIT_USERNAME`（默认 `admin`），与 10.x 策略接口同一口径。接入管理员角色时，在路由上加 `Depends(require_admin)` 即可，业务代码无需改动（见 `app/api/admin_strategy.py` 模块注释）。
 
 ### 9.1 POI 列表
 
@@ -742,6 +742,8 @@ PATCH /api/admin/pois/{id}/status
 ```
 
 **请求**：`{ "status": "INACTIVE" }`（取值 `DRAFT` / `PUBLISHED` / `INACTIVE`）
+
+**别名**：`PUT /api/admin/pois/{id}/status` 等价（为兼容早期前端保留，不进 OpenAPI 文档）。
 
 **说明**：下架不影响已保存行程中的历史引用（活动记录冗余存了 `poiName`），但新的生成与替换操作不会再选中它。
 
@@ -819,6 +821,46 @@ GET /explore?city=西安&days=4&start=2026-12-31&budget=6000&party=2
 ```
 
 **说明**：服务端渲染的地图选点页，整座城的景点以 JSON 内嵌（`id="poi-data"`），断网也能浏览与生成；底图按「高德 → OpenStreetMap → 无底图」降级。勾选结果存在浏览器 `sessionStorage`（`smarttrip.explore.picks.<city>`），刷新或从结果页退回都不丢。生成时把勾选的 id 作为 `mustVisit` 传给 3.1。
+
+---
+
+### 9.8 批量导入 POI（CSV）
+
+```
+POST /api/admin/pois/import
+Content-Type: multipart/form-data
+```
+
+**表单**：`file` = UTF-8（可带 BOM）CSV 文件，首行为表头。
+
+**列名**：`id`（可选，填了就是改这条）、`name,city,category,lat,lng,openTime,closeTime,crossMidnight,price,capacity,tags`。`tags` 用 `|` 或 `;` 分隔，也可直接写 JSON 数组；`crossMidnight` 接受 `true/1/是`。
+
+**响应**
+
+```json
+{
+  "code": "OK",
+  "data": {
+    "total": 12, "success": 11, "failed": 1,
+    "batch": "IMP-20261230-101500-a1b2c3",
+    "failures": [{ "row": 4, "reason": "lat: Input should be less than or equal to 90" }]
+  }
+}
+```
+
+**说明**：逐行校验，失败行只跳过该行并带行号返回（`row` 从 2 起，第 1 行是表头；`reason` 为字段级校验消息）。不带 `id` 走新增（id 从 600001 起、状态默认 `DRAFT`，需在后台点「发布」才进候选池）、带 `id` 走更新（`id` 不存在则该行失败）。整批共用 `batch` 值写入审计，便于回溯。非 UTF-8 编码整体返回 `PARAM_INVALID`。
+
+---
+
+### 9.9 变更日志
+
+```
+GET /api/admin/pois/audit?poiId=205&limit=200
+```
+
+**响应**：`data[]`，每条含 `id`、`poiId`、`poiName`、`action`、`operator`、`createdAt`、`before` / `after` 快照（JSON）。`action` 取值 `CREATE` / `UPDATE` / `STATUS_DRAFT` / `STATUS_PUBLISHED` / `STATUS_INACTIVE`。
+
+**说明**：后台页「变更日志」区块即读此接口；`limit` 取 1–500。
 
 ---
 
@@ -940,7 +982,7 @@ GET /api/health
 | UC-05 行程调整 | 5.1 / 5.2 / 5.3 |
 | UC-06 保存与分享 | 6.1 / 7.1 / 7.2 |
 | UC-07 反馈 | 8.1 / 8.2 |
-| UC-08 POI 维护 | 9.1 – 9.4 |
+| UC-08 POI 维护 | 9.1 – 9.4 / 9.8 / 9.9 |
 | UC-09 策略配置 | 10.1 – 10.5 |
 
 ## 修订记录
@@ -950,4 +992,5 @@ GET /api/health
 | 2026-11-09 | v0.1 | 【组长】 | 初稿：9 个用例的接口契约、统一响应体、30 个错误码 |
 | 2026-11-10 | v0.2 | 【组长】 | 与 Issue #1 脚手架对齐：健康检查改为 `/api/health`（原 `/actuator/health` 是 Java 栈遗留）；分页示例统一从 `page=1` 开始；错误码数量按 `app/core/errors.py` 校正为 30 |
 | 2026-11-16 | v0.3 | 【组员B】 | 补 UC-09 的 10.4 归一化、10.5 回滚；权重和允差按 SRS 更正为 ±0.01；说明「当前生效版本」由 10.1 查询，不进 `/api/health` |
+| 2026-12-30 | v0.9 | 【杨婧妍】 | 第 9 章与实现对齐：权限口径改为演示版（未接管理员角色，操作人取 `ADMIN_INIT_USERNAME`）；补 9.8 CSV 导入、9.9 变更日志；标注 `PUT /status` 为兼容别名（#83） |
 | 2026-11-26 | v0.4 | 【杨婧妍】 | UC-01 落地（#2）：1.2 登录改为 HttpOnly Cookie 下发、响应体不再回传 token（ADR-001）；手机号脱敏；补 `debugCode` / `retryAfter` / `smsCode` 别名与登录失败锁定口径；1.3 明确未登录也返回 `null` |
