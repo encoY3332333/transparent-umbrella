@@ -5,4 +5,4 @@
 依赖只能从上往下，engine 必须保持纯净（不 import sqlalchemy / models / adapters）。
 """
 
-__version__ = "0.1.0"
+__version__ = "0.3.0"
