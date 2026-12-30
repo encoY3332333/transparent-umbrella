@@ -16,6 +16,7 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
+from app.adapters.traffic import reset_traffic_adapter
 from app.core.config import Settings, get_settings
 from app.core.deps import reset_engine_cache
 from app.main import create_app
@@ -30,6 +31,7 @@ def isolated_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     get_settings.cache_clear()
     reset_engine_cache()
     reset_strategy_cache()
+    reset_traffic_adapter()
     yield
     get_settings.cache_clear()
     reset_engine_cache()

@@ -24,6 +24,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app.adapters.traffic import get_traffic_adapter
 from app.adapters.weather import get_weather_adapter, weather_text
 from app.api.deps import plan_service_dep
 from app.core.config import get_settings
@@ -105,7 +106,7 @@ def _city_center(pois: Sequence[Poi]) -> tuple[float | None, float | None]:
 
 
 def _context(requirement: Requirement, pois: Sequence[Poi], session: Session) -> PlanContext:
-    """组装上下文：POI 池 + 当前生效的策略权重 + 天气预报。
+    """组装上下文：POI 池 + 当前生效的策略权重 + 天气预报 + 历史人流量。
 
     **权重每次生成都从 UC-09 的策略表取**（`StrategyService` 内部带 60 秒缓存，
     发布/回滚时主动失效），而不是在进程启动时读一次——这正是 AC-1
@@ -114,22 +115,34 @@ def _context(requirement: Requirement, pois: Sequence[Poi], session: Session) ->
     **天气在这里取一次**（Issue #86）：之前 `weather_by_day` 恒为空，
     BR-08 与天气权重 0.25 都没真正生效。取不到真实预报时适配器回落演示预报，
     并在 `degraded_sources` 里标 `weather:demo`，页面上会写明「演示天气」。
+
+    **历史人流量同样在这里取一次**（Issue #86 演示源）：之前 `TrafficServerAdapter`
+    从没接进同步生成链路，`history_volume_by_poi` 恒空，BR-09 与拥挤度权重 0.23
+    全空转。现在按 POI 承载量取一次历史客流，由 `PlanService` 经 `engine.crowd`
+    转成拥挤度；无真实服务时回落确定性演示人流并标 `traffic:demo`，页面写明
+    「演示人流」，不把模拟数据冒充真实客流。
     """
     strategy = StrategyService(session).current()
+    settings = get_settings()
     lat, lng = _city_center(pois)
-    forecast = get_weather_adapter(get_settings()).forecast(
+    forecast = get_weather_adapter(settings).forecast(
         requirement.city,
         requirement.start_date,
         requirement.days,
         lat=lat,
         lng=lng,
     )
+    traffic = get_traffic_adapter(settings).forecast(
+        {poi.id: poi.capacity for poi in pois},
+        requirement.start_date,
+    )
     return PlanContext(
         requirement=requirement,
         pois=tuple(pois),
         strategy_weights=strategy.engine_weights(),
         weather_by_day={day: code for day, code in forecast.by_day.items()},
-        degraded_sources=forecast.degraded,
+        history_volume_by_poi=traffic.volume_by_poi,
+        degraded_sources=forecast.degraded + traffic.degraded,
     )
 
 
@@ -190,6 +203,12 @@ def _weather_view(itinerary: Itinerary) -> tuple[dict[int, str | None], dict[int
 def _to_out(itinerary: Itinerary, conflicts: list[Conflict]) -> ItineraryOut:
     day_warnings: dict[int, list[str]] = defaultdict(list)
     weather_codes, weather_texts = _weather_view(itinerary)
+    # 拥挤度来自演示人流时，页面/接口要能标明来源，避免把模拟值当真实客流。
+    try:
+        degraded = json.loads(itinerary.degraded_json or "[]")
+    except (TypeError, ValueError):
+        degraded = []
+    crowd_demo = isinstance(degraded, list) and "traffic:demo" in degraded
     for conflict in conflicts:
         # 只把「具体某一天」的冲突挂到那天；跨天冲突（如总预算超支）
         # 留在方案级，挂到某一天会让人以为那天有问题。
@@ -220,6 +239,7 @@ def _to_out(itinerary: Itinerary, conflicts: list[Conflict]) -> ItineraryOut:
                     long_transfer=act.long_transfer,
                     crowd_index=act.crowd_index,
                     crowd_shifted=act.crowd_shifted,
+                    crowd_demo=crowd_demo and act.crowd_index is not None,
                     locked=act.locked,
                     warnings=list(day_warnings.get(day.day_index, ())),
                 )

@@ -28,6 +28,7 @@ from datetime import timedelta
 from sqlalchemy.orm import Session
 
 from app.core.errors import BusinessError, ErrorCode
+from app.engine.crowd import apply_crowd_index
 from app.engine.protocols import (
     CandidateSelector,
     Conflict,
@@ -122,6 +123,12 @@ class PlanService:
             raise BusinessError(
                 code=ErrorCode.CONDITION_MUST_VISIT_CONFLICT, message=str(exc)
             ) from exc
+
+        # 历史人流量在这里真正参与排程：把 adapter 取到的历史客流经
+        # `engine.crowd` 公式转成拥挤度贴到候选上，BR-09 高峰错峰与拥挤度
+        # 权重 0.23 才不是空转。空 dict（数据源降级）时保持候选原样。
+        if ctx.history_volume_by_poi:
+            candidates = apply_crowd_index((c.poi for c in candidates), ctx.history_volume_by_poi)
 
         if not candidates:
             raise BusinessError(code=ErrorCode.PLAN_NO_CANDIDATE)

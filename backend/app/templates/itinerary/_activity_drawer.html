@@ -13,7 +13,7 @@
     <dt>费用</dt><dd>¥{{ "%.0f"|format(activity.cost) }}</dd>
     <dt>通勤</dt><dd>{{ activity.travel_minutes }} 分钟</dd>
     {% if activity.crowd_index is not none %}
-    <dt>拥挤度</dt><dd>{{ activity.crowd_index }}{% if activity.crowd_index >= 80 %}（拥挤）{% endif %}</dd>
+    <dt>拥挤度</dt><dd>{{ activity.crowd_index }}{% if activity.crowd_index >= 80 %}（拥挤）{% endif %}{% if activity.crowd_demo %} · 演示人流{% endif %}</dd>
     {% endif %}
     {% if activity.address %}
     <dt>地址</dt><dd>{{ activity.address }}</dd>

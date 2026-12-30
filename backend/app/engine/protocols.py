@@ -48,6 +48,10 @@ class PlanContext:
 
     requirement: Requirement
     weather_by_day: dict[date | None, str] = field(default_factory=dict)
+    # 历史人流量（poi_id → 人流量），由编排层/adapter 取一次放入；
+    # `plan_service` 据此调 `engine.crowd.apply_crowd_index` 算出拥挤度，
+    # 让 BR-09 错峰与拥挤度权重 0.23 在真实生成里生效。空 dict 表示数据源降级。
+    history_volume_by_poi: dict[int, int] = field(default_factory=dict)
     travel_matrix: dict[tuple[int, int], int] = field(default_factory=dict)
     degraded_sources: tuple[str, ...] = ()
     # 候选 POI 池。放默认值 `()` 而不是把 `pois` 设成必填，
