@@ -7,6 +7,12 @@
 
 ### Added
 
+- **行程地图点击景点定位并高亮橙色地标**：`itinerary/_map.html` 景点列表项带 `data-point-index`
+  与键盘可达属性；`itinerary-map.js` 新增 `selectPoint`，点击列表或 marker 时把对应 Leaflet
+  地标换成橙色水滴（`trip-pin-active`）并 `flyTo` 居中，同时高亮列表项，切 tab 重建地图后仍生效；
+  `app.css` 补橙色水滴与选中态样式。新增 `test_map_legend_items_can_locate_and_highlight_on_map`，
+  用例总数 416 → 417。
+
 - **历史人流量演示源接入生成主链路**：`app/adapters/traffic.py` 新增与天气对称的同步
   `TrafficForecastAdapter`（真实服务优先，无 Key/失败切确定性演示人流，标
   `degraded=("traffic:demo",)`）；`PlanContext.history_volume_by_poi` 在 `_context` 填一次，
