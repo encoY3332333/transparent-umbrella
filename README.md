@@ -4,7 +4,7 @@
 
 > 智能旅游规划系统（SmartTrip）——输入出发地、目的地、时间与预算，结合天气、历史游览人数与当地活动，自动编排一份可执行、可调整的旅行行程。
 
-![status](https://img.shields.io/badge/status-v0.1.0--demo-blue)
+![status](https://img.shields.io/badge/status-v0.3.0--delivered-brightgreen)
 ![course](https://img.shields.io/badge/course-软件工程与项目管理-green)
 ![license](https://img.shields.io/badge/license-MIT-yellow)
 
@@ -51,7 +51,7 @@ SmartTrip 把这些重复劳动自动化。用户只需输入少量条件，系�
 | 工程基线 | `backend/` FastAPI + Jinja2 单体、**383 个测试用例**（覆盖率 92.7%，engine ≥ 73% / services ≥ 82%）、5 个 CI job（含 mypy 硬门禁） | ✅ 已跑通 |
 | 协作实跑 | 截至 2026-12-30：**49 个已合并 PR** / 13 个关闭未合并 / 0 个开放、行内评审 77 条 | ✅ 达标 |
 
-- 版本发布：[`v0.1.0`](https://github.com/encoY3332333/transparent-umbrella/releases/tag/v0.1.0)（2026-11-11，需求基线 + 工程规范）
+- 版本发布：[`v0.3.0`](https://github.com/encoY3332333/transparent-umbrella/releases/tag/v0.3.0)（2026-12-30，第三阶段交付，附 Windows 免安装包与源码包） · 早期 [`v0.1.0`](https://github.com/encoY3332333/transparent-umbrella/releases/tag/v0.1.0)（需求基线 + 工程规范）
 - 任务看板：[Issues](https://github.com/encoY3332333/transparent-umbrella/issues) · [Milestones](https://github.com/encoY3332333/transparent-umbrella/milestones)
 - 考核项对照：[`docs/assessment-checklist.md`](./docs/assessment-checklist.md)（A1–A8 / B1–B7 逐项自查）
 - 评审与互评：[`docs/guides/评审与互评操作指南.md`](./docs/guides/评审与互评操作指南.md)（交叉评审安排、6 条下限、互评表）
