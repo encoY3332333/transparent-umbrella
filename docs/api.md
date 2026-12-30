@@ -961,7 +961,7 @@ GET /api/health
 **响应**
 
 ```json
-{ "status": "ok", "version": "0.1.0", "env": "dev" }
+{ "status": "ok", "version": "0.3.0", "env": "demo" }
 ```
 
 **用途**：CI 的冒烟测试、`docker compose` 的 healthcheck。
