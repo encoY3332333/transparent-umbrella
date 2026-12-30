@@ -142,6 +142,12 @@ class OutputDay(BaseModel):
     activities: list[ActivityOut]
     free_slot: bool = False
     free_slot_hint: list[str] = Field(default_factory=list)
+    # 当天天气：生成时就参与过 BR-08 禁排与天气权重（0.25），这里只是把它显示出来。
+    # `weather` 是引擎用的天气码，`weather_text` 是给人看的（含温度与来源标注）。
+    weather: str | None = Field(
+        default=None, description="天气码：CLEAR/CLOUDY/OVERCAST/RAIN/STORM/WIND/HEAT"
+    )
+    weather_text: str | None = Field(default=None, description="展示文本，如「晴 2–9℃」")
 
 
 class ConflictOut(BaseModel):

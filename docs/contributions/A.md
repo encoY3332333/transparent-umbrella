@@ -119,7 +119,25 @@ ADR-007（技术栈切换）是本项目代价最大的一次决策：Java + Vue
 - `docs/sdd/01-overview.md`、`02-requirements.md`、`06-data-design.md`
 - `docs/api.md`、`docs/architecture.md`、`docs/adr/`、`CONTRIBUTING.md`
 
-### 3.3 验证结果
+### 3.3 v0.3.1：排程按片区重写 + 天气入约束（2026-12-30）
+
+演示前自查发现两处「文档写了、引擎没做」：`_travel_minutes` 对通勤矩阵缺项一律返回 30 分钟，
+5 公里和 45 公里在引擎眼里是同一个数，远郊景点会和市中心挤在同一天；`PlanContext.weather_by_day`
+一直为空，BR-08 与 0.25 天气权重都在空转。本轮不是改文案，是动了排程本体：
+
+- `app/engine/geo.py`（新增，纯函数）：`haversine_km` / `pair_km` / `span_km` / `road_minutes`，
+  并剔除 `(0,0)` 这类脏坐标
+- `app/engine/packer.py`：单日片区半径 15 km、单段跨距上限 50 km、整体跨度上限为半径 × 1.6，
+  三重检查进 `_fit`；`_travel_minutes` 改为「矩阵 → 直线估时 → 30 分钟兜底」；`_geo_penalty`
+  让同等条件下偏向近点；放宽只在**最后一天**不足 2 个点时发生（否则远点会被硬塞，本该留给后一天）
+- `app/adapters/weather.py`（新增）：OpenWeatherMap 真实源 + 确定性演示兜底，按天取最差天气、
+  温度取 min/max、1 小时缓存、`degraded=("weather:demo",)`
+- `app/api/itineraries.py`：`_context` 填 `weather_by_day`；结果页每天 header 出天气 chip
+- `tests/test_geo.py` 10 个、`tests/test_weather.py` 10 个；全量 402 用例 + ruff 全过
+- 现场实测：4 天西安，Day1 兵马俑+华清宫（6.4 km），Day2/3/4 城内三片（1.8 / 2.2 / 4.7 km）；
+  暴雨日三个点全室内，理由写明「01-02 天气不适宜户外，已全部改排室内景点」
+
+### 3.4 验证结果
 
 - #53 分支：`pytest` 全绿，新增 27 个认证/偏好测试；PR CI 五项通过
 - #69 分支：`pytest` **341 passed**，`ruff check` 与 `ruff format --check` 均干净；PR CI（Backend / Templates / Repo Conventions / CI Summary）全绿
@@ -144,7 +162,7 @@ ADR-007（技术栈切换）是本项目代价最大的一次决策：Java + Vue
 
 ## 五、测试与缺陷
 
-- 直接新增测试 **49 个**：#44 引擎纯函数 10 个、#53 登录与偏好 27 个、#69 反馈 12 个。
+- 直接新增测试 **69 个**（v0.3.1 补 geo 10 + weather 10）：#44 引擎纯函数 10 个、#53 登录与偏好 27 个、#69 反馈 12 个。
 - 缺陷闭环：#56（预算四类口径不一致）→ #60 修复；#55 分支命名触发规则门禁 → 推动 CONTRIBUTING 补合并顺序（#45）。
 - 已知不足：反馈特性的敏感词表为演示子集（8 词），未接内容审核网关，已在 PR 描述中标注为「演示口径」，未冒充分完成。
 

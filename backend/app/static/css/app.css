@@ -786,6 +786,9 @@ code {
 .day-card { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
 .day-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .day-head h2 { margin: 0; font-size: 16px; }
+.day-meta { display: inline-flex; align-items: center; gap: 8px; }
+/* 结果页每天的天气：生成时就参与过 BR-08 与天气权重，这里只是把它显示出来 */
+.weather-chip { font-size: 12px; color: #2c5c6e; background: #eef5f7; border: 1px solid #d5e3e8; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
 .timeline-item { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 10px; padding: 8px 0; border-top: 1px dashed var(--border); }
 .timeline-item:first-child { border-top: 0; }
 .timeline-time { color: var(--muted); font-size: 12px; display: flex; flex-direction: column; gap: 2px; font-variant-numeric: tabular-nums; }

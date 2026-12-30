@@ -4,7 +4,10 @@
   <article class="day-card" data-day="{{ day.day_no }}">
     <header class="day-head">
       <h2>Day {{ day.day_no }}</h2>
-      <span class="muted">{{ day.date }}</span>
+      <span class="day-meta">
+        <span class="muted">{{ day.date }}</span>
+        {% if day.weather_text %}<span class="weather-chip">{{ day.weather_text }}</span>{% endif %}
+      </span>
     </header>
     {% if day.activities %}
     <ol class="timeline">
