@@ -85,12 +85,12 @@
       </select>
     </label>
     <label class="field">
-      <span>必去 POI ID（逗号分隔，可空）</span>
-      <input name="mustVisit" value="{{ form.get('mustVisit', '') }}" placeholder="205,218">
+      <span>必去景点（名称或 ID，逗号分隔，可空）</span>
+      <input name="mustVisit" value="{{ form.get('mustVisit', '') }}" placeholder="如：兵马俑、大雁塔">
     </label>
     <label class="field">
-      <span>必避 POI ID（逗号分隔，可空）</span>
-      <input name="avoidPOI" value="{{ form.get('avoidPOI', '') }}" placeholder="310">
+      <span>必避景点（名称或 ID，逗号分隔，可空）</span>
+      <input name="avoidPOI" value="{{ form.get('avoidPOI', '') }}" placeholder="如：回民街">
     </label>
   </div>
 

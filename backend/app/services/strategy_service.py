@@ -19,7 +19,7 @@ import json
 import logging
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast
 
 from cachetools import TTLCache
 from sqlalchemy import select
@@ -218,7 +218,7 @@ class StrategyService:
         cache = _get_cache()
         cached = cache.get(_CACHE_KEY)
         if cached is not None:
-            return cached
+            return cast(StrategyParams, cached)
 
         row = self._latest()
         params = self._to_params(row) if row is not None else self._defaults()

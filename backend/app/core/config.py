@@ -49,6 +49,9 @@ class Settings(BaseSettings):
     database_url: str = "sqlite+pysqlite:///./smarttrip.db"
     db_pool_size: int = Field(default=10, ge=1, le=100)
     db_pool_recycle_seconds: int = Field(default=1800, ge=60)
+    # 非生产环境启动时幂等 create_all：新克隆的项目忘记跑 `alembic upgrade head`
+    # 时，页面与接口不再 500「no such table」。prod 一律忽略此开关，只认迁移历史。
+    auto_create_schema: bool = True
 
     # ---------------------------- 认证 ----------------------------
     jwt_secret: str = "change_me_in_local_env"
