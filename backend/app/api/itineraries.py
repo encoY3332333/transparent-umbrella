@@ -88,6 +88,7 @@ def _requirement(payload: GenerateRequest, pois: Sequence[Poi], session: Session
         budget=payload.budget,
         party_size=payload.party_size,
         preference_tags=tuple(payload.preference_tags),
+        party_type=payload.party_type,
         must_visit=tuple(must_visit),
         avoid_poi=tuple(avoid_poi),
         variant_count=payload.variant_count,

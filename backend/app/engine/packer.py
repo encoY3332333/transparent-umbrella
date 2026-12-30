@@ -44,18 +44,27 @@ DAILY_LIMIT_MINUTES = 10 * 60
 CONTINUOUS_WALK_LIMIT = 90
 REST_MINUTES = 15
 
-# 每天玩多久由用户选：轻度（半天）/ 标准（白天）/ 密集（早到晚）。
-# 上限算的是「当天从第一个点到最后一个点」的跨度（含通勤与用餐），
-# 因此 6 小时 ≈ 2 个点，13 小时 ≈ 5–6 个点。
+# 每天玩多久由用户选：轻度（白天半天）/ 标准（到晚饭后）/ 密集（早到晚）。
+# 上限算的是「当天从第一个点到最后一个点」的跨度，含午餐、晚饭与通勤。
+# 关键教训：上限给到 19:00 时，博物馆 17:00–17:30 就关门，后半段只能空着——
+# 用户选了「10 小时」实际只排到 4.5 小时，观感就是「选什么都没用」。
+# 所以标准档放宽到 21:00，让晚饭后再补一个 20:00 后才关门的街区/公园。
 PACE_LIMIT_MINUTES = {
-    "LIGHT": 6 * 60,
-    "STANDARD": 10 * 60,
-    "INTENSE": 13 * 60,
+    "LIGHT": 8 * 60,
+    "STANDARD": 12 * 60,
+    "INTENSE": 810,
 }
 PACE_MAX_ACTIVITIES = {
-    "LIGHT": 2,
+    "LIGHT": 3,
     "STANDARD": 5,
     "INTENSE": 6,
+}
+# 每个景点停多久。轻松档看得细一点，密集档走马观花——
+# 不缩短单点时长，博物馆都 17:00 关门，密集档排不出跟标准档的差别。
+PACE_VISIT_MINUTES = {
+    "LIGHT": 90,
+    "STANDARD": 90,
+    "INTENSE": 70,
 }
 DEFAULT_PACE = "STANDARD"
 # 允许重复时，第二次及以后再去同一个点的评分折扣：
@@ -85,6 +94,9 @@ CROWD_BUSY_WINDOW_END = time(15, 0)
 # 课程阶段用 90 分钟统一，注释清楚即可，不要假装有数据支撑。
 DEFAULT_VISIT_MINUTES = 90
 MIN_ACTIVITIES_PER_DAY = 2
+# 夜场补位：17:00 后博物馆基本都关门，但街区/公园开到 21:00–22:00。
+# 当天还有空窗时优先补这类点，否则「每天 10 小时」的窗口后半段全是空白。
+EVENING_CLOSE_MINUTE = 20 * 60
 
 
 class PackError(Exception):
@@ -243,15 +255,15 @@ class Packer:
         remaining = list(candidates)
         day_plans: list[DayPlan] = []
         max_activities: int | None = pace_max_activities
-        family_mode = "亲子" in tourist.preference_tags
-        if party_size is not None:
-            per_person_day = tourist.budget / max(1, party_size) / max(1, days)
-            # 多人出行需要集合/排队缓冲；预算紧张时也要留出自由活动与省钱空间；
-            # 亲子游按“每天最多 2 个点”控制强度，避免从早到晚赶路。
-            # 用户的强度选择与这里的上限取更小的一个：
-            # 选了「轻松」就按轻松来，不会因为人少就自动塞满。
-            if family_mode or party_size >= 3 or per_person_day < 400:
-                max_activities = 2 if max_activities is None else min(2, max_activities)
+        # 亲子团型只看**用户显式选的团型**。景点标签里的「亲子」只说明这个点
+        # 适合带娃去，不代表这一家人带娃——曾经拿标签推断团型，导致用户在地图
+        # 上勾了几个科技馆/博物馆，就被自动降成「每天 2 个点」，他选的
+        # 「每天 10 小时」形同虚设。
+        family_mode = (tourist.party_type or "").strip() == "亲子"
+        # 人多/预算紧不再直接砍掉活动数量：用户选了几小时，就该按几小时排。
+        # 亲子团型是唯一例外——带小孩硬塞满一天是真难受，最多降到「轻松」档。
+        if family_mode and (max_activities is None or max_activities > 2):
+            max_activities = 2
         # 允许重复时，已经去过的点仍然留在池子里；
         # 但要记住它们，后面几天再排时按 `REPEAT_DECAY` 降权。
         visited: set[int] = set()
@@ -324,6 +336,7 @@ class Packer:
         day_pois: list[Poi] = []
         # 0 = 严格片区半径；1 = 放宽（当天不足 2 个活动）；2 = 不限片区（保底不空天）。
         relax = 0
+        evening_used = False
 
         while cursor < day_limit and (
             max_activities is None or len(plan.activities) < max_activities
@@ -375,6 +388,26 @@ class Packer:
                     # 宁可多跑几公里，也不要让整趟行程少一天。
                     relax += 1
                     continue
+                if (
+                    not evening_used
+                    and len(plan.activities) >= MIN_ACTIVITIES_PER_DAY
+                    and day_limit - cursor >= self.visit_minutes
+                ):
+                    # 白天能看的都看完了、窗口后半段还空着：补 20:00 后仍开着的点
+                    # （街区/公园/夜市），片区放宽到 40 公里。补位可以连续做，
+                    # 直到 cap 或当天时间用完——「密集」档靠这一段才排得满。
+                    evening_pool = [
+                        c
+                        for c in pool
+                        if _minutes(_parse_time(c.poi.close_time)) >= EVENING_CLOSE_MINUTE
+                    ]
+                    # 只收窄一次：收窄后 pool 就是夜场池，后面的循环会自己往下排，
+                    # 再进这个分支只会原地打转（曾经在这里死循环）。
+                    relax = max(relax, 1)
+                    evening_used = True
+                    if evening_pool:
+                        pool = evening_pool
+                        continue
                 break
 
             # 推到开放时间 / 用餐结束 / 拥挤错峰之后，中间的空档算自由时间，

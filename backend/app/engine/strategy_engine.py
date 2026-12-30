@@ -155,6 +155,8 @@ class PlanRequest:
     # 每天玩多久（分钟上限）与最多几个活动，由用户选的强度决定。
     daily_limit_minutes: int | None = None
     pace_max_activities: int | None = None
+    # 每个景点停留多少分钟，同样由强度决定。
+    visit_minutes: int | None = None
     # 是否允许同一景点在不同天重复出现。
     allow_repeat: bool = False
 
@@ -225,6 +227,9 @@ class StrategyEngine:
         must_visit: Sequence[int],
     ) -> PlanResult:
         packer = Packer(Scorer(weights))
+        visit_minutes = request.visit_minutes
+        if visit_minutes:
+            packer.visit_minutes = visit_minutes
         ordered = _prefer_must(candidates, must_visit)
         # 强度与重复策略按「调用方给就用，没给就沿用旧默认」处理：
         # 测试替身与旧调用方不会因为新增字段而报 TypeError。

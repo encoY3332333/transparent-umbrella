@@ -32,6 +32,8 @@ class Requirement:
     budget: float
     party_size: int
     preference_tags: tuple[str, ...] = ()
+    # 出行团型（用户在「规划条件」里选的，如「亲子」「情侣」）；None 表示没选。
+    party_type: str | None = None
     must_visit: tuple[int, ...] = ()
     avoid_poi: tuple[int, ...] = ()
     # 用户选择的方案数（1–3）；默认 3 兼容旧测试，HTTP 入口会显式传值。

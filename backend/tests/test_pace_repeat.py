@@ -14,7 +14,13 @@ from __future__ import annotations
 
 from datetime import date
 
-from app.engine.packer import PACE_LIMIT_MINUTES, Packer, build_reasons
+from app.engine.packer import (
+    PACE_LIMIT_MINUTES,
+    PACE_MAX_ACTIVITIES,
+    PACE_VISIT_MINUTES,
+    Packer,
+    build_reasons,
+)
 from app.engine.scorer import Scorer, TouristProfile
 from app.engine.selector import Candidate, Poi
 
@@ -74,9 +80,18 @@ class TestPace:
             d.activity_count for d in light.days
         )
 
-    def test_standard_limit_is_the_old_behaviour(self) -> None:
-        # 10 小时是旧常量，改动不能顺手把默认行为也改了
-        assert PACE_LIMIT_MINUTES["STANDARD"] == 10 * 60
+    def test_standard_limit_covers_the_whole_day(self) -> None:
+        # 标准档按「全天」算：09:00 到 20:30，含午饭和晚饭后的一个点。
+        # 早期是 10 小时，用户反馈「选了 10 小时却只排 2–3 个点」后提到 12 小时，
+        # 真正的「每天玩几个点」由 PACE_MAX_ACTIVITIES 与单点时长共同决定。
+        assert PACE_LIMIT_MINUTES["STANDARD"] == 12 * 60
+
+    def test_paces_are_strictly_increasing(self) -> None:
+        assert PACE_LIMIT_MINUTES["LIGHT"] < PACE_LIMIT_MINUTES["STANDARD"]
+        assert PACE_LIMIT_MINUTES["STANDARD"] < PACE_LIMIT_MINUTES["INTENSE"]
+        assert PACE_MAX_ACTIVITIES["LIGHT"] < PACE_MAX_ACTIVITIES["INTENSE"]
+        # 档次越高、单点停留越短，密集档才排得出更多点
+        assert PACE_VISIT_MINUTES["LIGHT"] >= PACE_VISIT_MINUTES["INTENSE"]
 
 
 class TestRepeat:

@@ -41,7 +41,7 @@ class Settings(BaseSettings):
     # 因此 demo **只能**在受控网络内使用，不能对外暴露。
     app_env: Literal["dev", "test", "ci", "prod", "demo"] = "dev"
     app_port: int = Field(default=8000, ge=1, le=65535)
-    app_version: str = "0.3.2"
+    app_version: str = "0.3.3"
     secret_key: str = "change_me_in_local_env"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
