@@ -68,7 +68,6 @@ jobs:
       - name: Type check (Mypy)
         if: steps.guard.outputs.exists == 'true'
         run: mypy app
-        continue-on-error: true
 
       - name: Test with coverage
         if: steps.guard.outputs.exists == 'true'
