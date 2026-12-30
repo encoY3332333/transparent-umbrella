@@ -56,19 +56,19 @@ CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --
 
 | Job（name） | 内容 | 失败意味着 |
 |---|---|---|
-| `backend` → **Backend (Python 3.11)** | Ruff check → Ruff format --check → Mypy（`continue-on-error`，不阻塞）→ pytest（`--cov`，`--cov-fail-under=40`）→ engine/services 覆盖率门禁 → 上传 coverage artifact | 代码规范或测试/覆盖率不过，不能合 |
+| `backend` → **Backend (Python 3.11)** | Ruff check → Ruff format --check → Mypy（**#82 起硬门禁**）→ pytest（`--cov`，`--cov-fail-under=40`）→ engine/services 覆盖率门禁 → 上传 coverage artifact | 代码规范、类型或测试/覆盖率不过，不能合 |
 | `templates` → **Templates (Jinja2)** | `python scripts/check-templates.py` 编译全部模板 + 静态资源引用检查 | 页面渲染会报错 |
 | `lint-repo` → **Repo Conventions** | 分支名 regex / Conventional Commits / 硬编码密钥扫描 / `check-doc-links.py` | 命名、提交信息、密钥或文档链接不合规范（仅 PR 触发） |
 | `perf` → **Perf Baseline** | `pytest -m perf -s`，仅 main push / workflow_dispatch 运行 | 性能退化，但不阻塞合并 |
 | `ci-summary` → **CI Summary** | `needs: [backend, templates]`，任一 failure 即整体红 | 汇总门禁 |
 
-**必需检查**：`Backend (Python 3.11)` + `CI Summary` 为 `protect-main` 规则集的必需状态检查，未通过不能合并到 `main`。Mypy 虽在 backend job 里跑，但设了 `continue-on-error: true`，当前是"提示不阻塞"。
+**必需检查**：`Backend (Python 3.11)` + `CI Summary` 为 `protect-main` 规则集的必需状态检查，未通过不能合并到 `main`。`mypy app` 的 `continue-on-error: true` 已随 #82 删除，类型检查现在是硬门禁（生效后暴露的 1 处冗余 cast 已修），72 个源文件零报错。
 
 **覆盖率门禁的真实口径**（从 `ci.yml` + `scripts/check-coverage-floor.py` 抄出）：
 
 - 全局：`pytest --cov=app --cov-fail-under=40`（40%）。
 - 核心模块：engine + services ≥ 60%，由 `Coverage floor (engine/services >= 60%)` 步骤用 `check-coverage-floor.py coverage.xml` 单独校验；该步骤先判断 `coverage.xml` 是否存在，区分"pytest 没跑起来"与"覆盖率不达标"两种红。
-- **当前实际覆盖率**：全局约 **93%**，engine + services 约 **93%**（来自 CI `coverage.xml` 的 `term-missing` 报告），均显著高于 40% / 60% 门禁。本地全量测试 `329 passed`（2026-12-14 实测，Python 3.13；`perf` 用例随 `-q` 一并执行）。
+- **当前实际覆盖率**（v0.3.0 终态）：全局 **92.7%**，engine ≥ **73%** / services ≥ **82%**（来自 CI `coverage.xml` 的 `term-missing` 报告），均高于 40% / 60% 门禁。`pytest -m "not perf"` 全量 **383 个用例全绿**（含参数化展开，2026-12-30 核验）；`perf` 由独立的 Perf Baseline job 跑。
 
 **Perf Baseline 测量项与结果位置**（`backend/tests/perf/test_plan_performance.py`）：
 
