@@ -68,6 +68,26 @@
     </div>
     <p class="muted form-note">可填景点名称或编号，多个用顿号或逗号分隔；填名称时会按该城市景点自动匹配。</p>
 
+    <div class="form-row">
+      <label>每天玩多久
+        <select name="pace">
+          <option value="LIGHT">轻松 · 约 6 小时（2 个点左右）</option>
+          <option value="STANDARD" selected>标准 · 约 10 小时</option>
+          <option value="INTENSE">密集 · 约 13 小时（早到晚）</option>
+        </select>
+      </label>
+      <label>景点重复
+        <span class="inline-check">
+          <input type="checkbox" name="allowRepeat" value="true">
+          <span>可在不同天重复</span>
+        </span>
+      </label>
+    </div>
+    <p class="muted form-note">
+      同一天排几个点由「每天玩多久」决定；默认一个景点一次行程只去一次，
+      勾上「景点重复」才会允许再去（比如每天都想回某个公园散步）。
+    </p>
+
     <label>方案数
       <select name="variantCount">
         <option value="1">1 套</option>

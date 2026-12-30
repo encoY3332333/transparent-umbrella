@@ -36,6 +36,11 @@ class Requirement:
     avoid_poi: tuple[int, ...] = ()
     # 用户选择的方案数（1–3）；默认 3 兼容旧测试，HTTP 入口会显式传值。
     variant_count: int = 3
+    # 每天的强度：LIGHT 轻松 / STANDARD 标准 / INTENSE 密集。
+    # 默认 STANDARD 与旧行为一致（单日 10 小时上限）。
+    pace: str = "STANDARD"
+    # 是否允许同一景点在不同天重复安排。默认 False：一次行程里不重复。
+    allow_repeat: bool = False
 
 
 @dataclass(frozen=True)

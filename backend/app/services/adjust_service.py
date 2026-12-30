@@ -5,6 +5,8 @@
 - 出现在请求里的活动保留（顺序按数组），没出现的视为「删除」；
 - 只提交了部分天时，未提交的天保持原样（避免前端漏传某天导致整天被清空）；
 - 替换（`poiId`）必须是同城候选、且不能与行程里已有的景点重复；
+- 新增（`additions`）用于「我还想加一个你没排的景点」：必须是同城候选，
+  允许与别的天重复（用户手动加的意图明确），但同一天不能出现两次；
 - 时间轴按每天 09:00 起、原活动时长 + 原通勤时长顺排，锁定只影响前端提示，
   落库时保持锁定标记。
 
@@ -17,6 +19,7 @@ from __future__ import annotations
 from sqlalchemy.orm import Session
 
 from app.core.errors import BusinessError, ErrorCode, FieldError
+from app.engine import geo
 from app.engine.selector import Poi
 from app.models.itinerary import Activity, Itinerary, ItineraryStatus
 from app.schemas.itinerary import AdjustRequest
@@ -26,6 +29,8 @@ DAY_START_MINUTE = 9 * 60
 LATEST_MINUTE = 23 * 60 + 30
 DEFAULT_DURATION = 90
 MIN_DURATION = 30
+# 新加景点与上一个点的通勤估算：有坐标按直线距离估，没有就按市内移动 20 分钟
+DEFAULT_TRANSFER = 20
 
 
 def _field(name: str, reason: str) -> FieldError:
@@ -115,23 +120,74 @@ def apply_adjustment(
         if activity.day.day_index in submitted_set:
             session.delete(activity)
 
-    # 重排时间轴：每天 09:00 起，按原时长 + 原通勤顺排
+    # 重排时间轴：每天 09:00 起，按原时长 + 原通勤顺排；
+    # 「自己加一个景点」先插进当天序列的指定位置，再一起参与重排。
     total_minutes = 0
     ticket_total = 0.0
     for day_in in sorted(payload.days, key=lambda item: item.day_index):
         target_day = days_by_index[day_in.day_index]
+        sequence: list[tuple[Activity | None, Poi | None]] = [
+            (existing[act_in.id], None) for act_in in day_in.activities
+        ]
+        same_day_ids = {existing[act_in.id].poi_id for act_in in day_in.activities}
+        for add in day_in.additions:
+            poi = poi_by_id.get(add.poi_id)
+            if poi is None:
+                raise BusinessError(
+                    ErrorCode.PARAM_INVALID,
+                    message=f"添加失败：{itinerary.city}的可选景点里没有 id={add.poi_id}",
+                    details=[_field("poiId", "不是该城市的景点")],
+                )
+            if poi.id in same_day_ids:
+                raise BusinessError(
+                    ErrorCode.PARAM_INVALID,
+                    message=f"「{poi.name}」已经在这一天了，同一天不重复安排",
+                    details=[_field("additions", "同一天重复添加同一景点")],
+                )
+            same_day_ids.add(poi.id)
+            index = len(sequence) if add.position is None else min(add.position, len(sequence))
+            sequence.insert(index, (None, poi))
+
         cursor = DAY_START_MINUTE
-        for act_in in day_in.activities:
-            activity = existing[act_in.id]
-            activity.day_id = target_day.id
-            duration = _duration(activity)
+        prev_poi: Poi | None = None
+        for row, new_poi in sequence:
+            row_activity: Activity | None = row
+            if row_activity is None and new_poi is not None:
+                travel = DEFAULT_TRANSFER
+                if prev_poi is not None:
+                    km = geo.pair_km(prev_poi, new_poi)
+                    if km is not None:
+                        travel = geo.road_minutes(km)
+                row_activity = Activity(
+                    day_id=target_day.id,
+                    poi_id=new_poi.id,
+                    poi_name=new_poi.name,
+                    category=new_poi.category,
+                    start_minute=cursor,
+                    end_minute=cursor + DEFAULT_DURATION,
+                    price=new_poi.price,
+                    travel_minutes=travel,
+                    crowd_index=None,
+                    crowd_shifted=False,
+                    long_transfer=False,
+                    locked=False,
+                )
+                session.add(row_activity)
+                duration = DEFAULT_DURATION
+            else:
+                assert row_activity is not None
+                duration = _duration(row_activity)
+            row_activity.day_id = target_day.id
             start = min(cursor, LATEST_MINUTE)
             end = min(start + duration, LATEST_MINUTE)
-            activity.start_minute = start
-            activity.end_minute = end
-            cursor = end + max(0, activity.travel_minutes)
-            total_minutes += activity.end_minute - activity.start_minute + activity.travel_minutes
-            ticket_total += activity.price
+            row_activity.start_minute = start
+            row_activity.end_minute = end
+            cursor = end + max(0, row_activity.travel_minutes)
+            total_minutes += (
+                row_activity.end_minute - row_activity.start_minute + row_activity.travel_minutes
+            )
+            ticket_total += row_activity.price
+            prev_poi = new_poi or poi_by_id.get(row_activity.poi_id) or prev_poi
 
     # 未提交的天保持原样，仍要计入总量
     for day_index, day in days_by_index.items():

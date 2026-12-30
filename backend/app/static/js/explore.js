@@ -337,6 +337,10 @@
       preferenceTags: tags,
       mustVisit: Array.from(picked),
       variantCount: 2,
+      pace: (document.getElementById("pace") || {}).value || "STANDARD",
+      allowRepeat: Boolean(
+        document.getElementById("allow-repeat") && document.getElementById("allow-repeat").checked
+      ),
     };
 
     generateBtn.disabled = true;

@@ -44,6 +44,24 @@ DAILY_LIMIT_MINUTES = 10 * 60
 CONTINUOUS_WALK_LIMIT = 90
 REST_MINUTES = 15
 
+# 每天玩多久由用户选：轻度（半天）/ 标准（白天）/ 密集（早到晚）。
+# 上限算的是「当天从第一个点到最后一个点」的跨度（含通勤与用餐），
+# 因此 6 小时 ≈ 2 个点，13 小时 ≈ 5–6 个点。
+PACE_LIMIT_MINUTES = {
+    "LIGHT": 6 * 60,
+    "STANDARD": 10 * 60,
+    "INTENSE": 13 * 60,
+}
+PACE_MAX_ACTIVITIES = {
+    "LIGHT": 2,
+    "STANDARD": 5,
+    "INTENSE": 6,
+}
+DEFAULT_PACE = "STANDARD"
+# 允许重复时，第二次及以后再去同一个点的评分折扣：
+# 不打折会让「全城评分最高的那个点」霸占每一天。
+REPEAT_DECAY = 0.72
+
 # BR-07
 MUST_VISIT_BONUS = 10.0
 LONG_TRANSFER_MINUTES = 60
@@ -206,6 +224,9 @@ class Packer:
         day_start: time = time(9, 0),
         party_size: int | None = None,
         must_poi_ids: frozenset[int] = frozenset(),
+        daily_limit_minutes: int = DAILY_LIMIT_MINUTES,
+        pace_max_activities: int | None = None,
+        allow_repeat: bool = False,
     ) -> PlanResult:
         """生成一套方案。
 
@@ -221,14 +242,19 @@ class Packer:
         matrix = travel_minutes or {}
         remaining = list(candidates)
         day_plans: list[DayPlan] = []
-        max_activities: int | None = None
+        max_activities: int | None = pace_max_activities
         family_mode = "亲子" in tourist.preference_tags
         if party_size is not None:
             per_person_day = tourist.budget / max(1, party_size) / max(1, days)
             # 多人出行需要集合/排队缓冲；预算紧张时也要留出自由活动与省钱空间；
             # 亲子游按“每天最多 2 个点”控制强度，避免从早到晚赶路。
+            # 用户的强度选择与这里的上限取更小的一个：
+            # 选了「轻松」就按轻松来，不会因为人少就自动塞满。
             if family_mode or party_size >= 3 or per_person_day < 400:
-                max_activities = 2
+                max_activities = 2 if max_activities is None else min(2, max_activities)
+        # 允许重复时，已经去过的点仍然留在池子里；
+        # 但要记住它们，后面几天再排时按 `REPEAT_DECAY` 降权。
+        visited: set[int] = set()
 
         for offset in range(days):
             current_day = start_date + timedelta(days=offset)
@@ -245,13 +271,25 @@ class Packer:
                 # 只有最后一天才允许为「不空天」放宽片区：
                 # 前面几天放宽会把远点硬塞进来，而它本可以留给后面的天。
                 relax_allowed=offset == days - 1,
+                day_limit_minutes=daily_limit_minutes,
+                repeat_ids=frozenset(visited),
             )
             day_plans.append(plan)
-            # 已排入的 POI 从池子里移除，避免同一次行程内重复安排
             used = {a.poi_id for a in plan.activities}
-            remaining = [c for c in remaining if c.poi.id not in used]
+            if allow_repeat:
+                # 用户明确选了「可以再去同一个地方」：池子不动，只记录去过
+                visited |= used
+            else:
+                # 默认仍是一次行程内不重复
+                remaining = [c for c in remaining if c.poi.id not in used]
 
-        reasons = build_reasons(day_plans, weather_by_day, self.scorer.weights)
+        reasons = build_reasons(
+            day_plans,
+            weather_by_day,
+            self.scorer.weights,
+            day_limit_minutes=daily_limit_minutes,
+            allow_repeat=allow_repeat,
+        )
         poi_ids = frozenset(a.poi_id for d in day_plans for a in d.activities)
         return PlanResult(
             days=tuple(day_plans),
@@ -273,10 +311,12 @@ class Packer:
         max_activities: int | None = None,
         must_poi_ids: frozenset[int] = frozenset(),
         relax_allowed: bool = True,
+        day_limit_minutes: int = DAILY_LIMIT_MINUTES,
+        repeat_ids: frozenset[int] = frozenset(),
     ) -> DayPlan:
         plan = DayPlan(day=day)
         cursor = _minutes(day_start)
-        day_limit = _minutes(day_start) + DAILY_LIMIT_MINUTES
+        day_limit = _minutes(day_start) + day_limit_minutes
         prev: Poi | None = None
         walking_since_rest = 0
         pool = list(candidates)
@@ -322,6 +362,10 @@ class Packer:
                     total += MUST_VISIT_BONUS
                 # 就近串联：同一天里离已排点越远，排序越靠后。
                 total -= self._geo_penalty(cand.poi, day_pois)
+                if cand.poi.id in repeat_ids:
+                    # 允许重复时，把「已经去过」的点降权：还能排进来，
+                    # 但不会因为分高就把每一天都占满。
+                    total *= REPEAT_DECAY
                 if best is None or total > best.score:
                     best = replace(slot, score=total)
 
@@ -550,6 +594,9 @@ def build_reasons(
     day_plans: Iterable[DayPlan],
     weather_by_day: Mapping[date | None, str],
     weights: Weights,
+    *,
+    day_limit_minutes: int = DAILY_LIMIT_MINUTES,
+    allow_repeat: bool = False,
 ) -> tuple[str, ...]:
     """生成至少 3 条推荐理由，并附数据来源标注（Issue #6 任务清单第 6 条）。"""
     plans = list(day_plans)
@@ -608,10 +655,31 @@ def build_reasons(
             f"共安排 {total_activities} 个活动，日均 {total_activities / len(plans):.1f} 个"
         )
 
+    if allow_repeat:
+        repeats = _repeated_names(plans)
+        if repeats:
+            # 插到第二条：理由最多保留 6 条，追加到末尾会被截掉，
+            # 而「为什么同一个点出现两次」正是用户最想看到的解释。
+            reasons.insert(
+                min(1, len(reasons)),
+                f"按你的选择允许重复：{'、'.join(repeats[:3])} 在行程中出现了不止一次（依据：可重复偏好）",
+            )
     # 兜底：至少 3 条
     while len(reasons) < 3:
-        reasons.append("行程已按单日 10 小时上限与用餐时段约束校验通过（依据：BR-06）")
+        hours = day_limit_minutes / 60
+        limit_text = f"{hours:g} 小时" if hours != int(hours) else f"{int(hours)} 小时"
+        reasons.append(f"行程已按每天 {limit_text} 的游览上限与用餐时段约束校验通过（依据：BR-06）")
     return tuple(reasons[:6])
+
+
+def _repeated_names(plans: Sequence[DayPlan]) -> list[str]:
+    """找出在整个行程里出现超过一次的点，按出现次数降序。"""
+    counts: dict[str, int] = {}
+    for day in plans:
+        for act in day.activities:
+            counts[act.name] = counts.get(act.name, 0) + 1
+    names = [name for name, count in counts.items() if count > 1]
+    return sorted(names, key=lambda name: counts[name], reverse=True)
 
 
 __all__ = [

@@ -77,6 +77,14 @@
              min="1" max="20" step="1" required>
     </label>
     <label class="field">
+      <span>每天玩多久</span>
+      <select name="pace">
+        {% for value, label in [('LIGHT', '轻松 · 约 6 小时'), ('STANDARD', '标准 · 约 10 小时'), ('INTENSE', '密集 · 约 13 小时')] %}
+        <option value="{{ value }}" {% if form.get('pace') == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="field">
       <span>同行构成</span>
       <select name="partyType">
         {% for value, label in [('SOLO', '独自出行'), ('COUPLE', '情侣/伴侣'), ('FAMILY', '家庭'), ('FRIENDS', '朋友结伴')] %}

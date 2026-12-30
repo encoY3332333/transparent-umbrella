@@ -54,6 +54,8 @@
       <ul class="steps">
         <li>带“锁定”的活动在重排中保持原位。</li>
         <li>替换按同城候选景点改门票与类别，游览时长沿用原活动。</li>
+        <li>每天底部的「＋ 添加景点」可以从同城候选里再加一个你这回想去的点，
+            加完拖到想要的位置，保存后一起排进时间轴。</li>
         <li>保存后行程状态变为「已调整」，时间轴从每天 09:00 起重排。</li>
       </ul>
     </div>
@@ -172,17 +174,12 @@
     statusBar.dataset.status = isError ? "warn" : "ok";
   }
 
-  /* ---------- 替换：拉同城候选，选一个就地换掉 ---------- */
-  function openReplace(card) {
-    replaceCard = card;
+  /* ---------- 候选列表：替换与新增共用同一个对话框 ---------- */
+  let addTarget = null;
+
+  function loadCandidates(excludeIds, preferCategory) {
     replaceNote.textContent = "正在加载 " + city + " 的候选景点…";
     replaceList.innerHTML = "";
-    dialog.showModal();
-    const used = new Set(
-      Array.from(daysRoot.querySelectorAll(".activity-card")).map(function (item) {
-        return Number(item.dataset.poiId);
-      })
-    );
     fetch("/api/pois?city=" + encodeURIComponent(city))
       .then(function (resp) {
         return resp.json();
@@ -193,18 +190,24 @@
           return;
         }
         const candidates = data.data.items.filter(function (poi) {
-          return !used.has(poi.id);
+          return !excludeIds.has(Number(poi.id));
         });
-        const currentCategory = card.dataset.category;
         candidates.sort(function (a, b) {
-          const aSame = a.category === currentCategory ? 0 : 1;
-          const bSame = b.category === currentCategory ? 0 : 1;
-          if (aSame !== bSame) return aSame - bSame;
+          if (preferCategory) {
+            const aSame = a.category === preferCategory ? 0 : 1;
+            const bSame = b.category === preferCategory ? 0 : 1;
+            if (aSame !== bSame) return aSame - bSame;
+          }
           return a.price - b.price;
         });
+        return candidates;
+      })
+      .then(function (candidates) {
+        if (!candidates) return;
         replaceNote.textContent = candidates.length
-          ? "同类景点排在前面，共 " + candidates.length + " 个可选；换掉后记得保存。"
-          : "同城没有可选景点可替换。";
+          ? (preferCategory ? "同类景点排在前面，共 " : "共 ") +
+            candidates.length + " 个可选"
+          : "同城没有可选景点了。";
         candidates.forEach(function (poi) {
           const item = document.createElement("li");
           const button = document.createElement("button");
@@ -217,7 +220,11 @@
             " · " + (poi.free ? "免费" : "¥" + Math.round(poi.price)) +
             " · " + poi.open_time + "–" + poi.close_time;
           button.addEventListener("click", function () {
-            applyReplace(card, poi);
+            if (addTarget) {
+              applyAdd(addTarget, poi);
+            } else if (replaceCard) {
+              applyReplace(replaceCard, poi);
+            }
           });
           item.appendChild(button);
           replaceList.appendChild(item);
@@ -226,6 +233,73 @@
       .catch(function () {
         replaceNote.textContent = "网络异常，候选景点没取到";
       });
+  }
+
+  function openAdd(column) {
+    addTarget = column;
+    replaceCard = null;
+    document.getElementById("replace-title").textContent = "添加到 " + column.querySelector(".day-index").textContent;
+    dialog.showModal();
+    const sameDay = new Set(
+      Array.from(column.querySelectorAll(".activity-card")).map(function (item) {
+        return Number(item.dataset.poiId);
+      })
+    );
+    loadCandidates(sameDay, null);
+  }
+
+  function makeCard(poi) {
+    const card = document.createElement("div");
+    card.className = "activity-card";
+    card.dataset.activityId = "0";
+    card.dataset.new = "true";
+    card.dataset.poiId = String(poi.id);
+    card.dataset.cost = String(poi.price);
+    card.dataset.category = poi.category;
+    card.dataset.locked = "false";
+    card.innerHTML =
+      '<div class="activity-time">待排</div>' +
+      '<div class="activity-main">' +
+      '<div class="activity-name"></div>' +
+      '<div class="activity-meta"></div>' +
+      "</div>" +
+      '<div class="activity-actions" aria-label="活动操作">' +
+      '<button type="button" class="icon-btn" data-action="move-up" title="上移">↑</button>' +
+      '<button type="button" class="icon-btn" data-action="move-down" title="下移">↓</button>' +
+      '<button type="button" class="icon-btn" data-action="replace" title="替换为同城其他景点">换</button>' +
+      '<button type="button" class="icon-btn danger" data-action="delete" title="删除">✕</button>' +
+      '<label class="lock-toggle"><input type="checkbox" data-lock>锁定</label>' +
+      "</div>";
+    card.querySelector(".activity-name").textContent = poi.name;
+    card.querySelector(".activity-meta").textContent =
+      (poi.category_label || CATEGORY_LABELS[poi.category] || poi.category) +
+      " · " + (poi.free ? "免费" : "¥" + Math.round(poi.price));
+    return card;
+  }
+
+  function applyAdd(column, poi) {
+    pushHistory();
+    const list = column.querySelector(".activity-list");
+    list.appendChild(makeCard(poi));
+    dialog.close();
+    addTarget = null;
+    updateBudget();
+    tell("已添加", "「" + poi.name + "」加进了这一天，保存后会排进时间轴。", false);
+  }
+
+  /* ---------- 替换：拉同城候选，选一个就地换掉 ---------- */
+  function openReplace(card) {
+    // 替换时排除「整条行程里已经有的点」，只列同城其它未排入的景点
+    replaceCard = card;
+    addTarget = null;
+    document.getElementById("replace-title").textContent = "替换景点";
+    dialog.showModal();
+    const used = new Set(
+      Array.from(daysRoot.querySelectorAll(".activity-card")).map(function (item) {
+        return Number(item.dataset.poiId);
+      })
+    );
+    loadCandidates(used, card.dataset.category);
   }
 
   function applyReplace(card, poi) {
@@ -247,16 +321,24 @@
   /* ---------- 保存：整棵排序树提交 ---------- */
   function collectPayload() {
     const days = Array.from(daysRoot.querySelectorAll(".day-column")).map(function (column, index) {
-      const activities = Array.from(column.querySelectorAll(".activity-card")).map(function (card) {
+      const activities = [];
+      const additions = [];
+      const cards = Array.from(column.querySelectorAll(".activity-card"));
+      cards.forEach(function (card, position) {
         const poiId = Number(card.dataset.poiId);
-        return {
+        if (card.dataset.new === "true") {
+          // 新加的景点没有 activity id，交给 additions，由服务端建行
+          additions.push({ poiId: poiId, position: position });
+          return;
+        }
+        activities.push({
           id: Number(card.dataset.activityId),
           // 没换过景点就不传 poiId（传 0 会被当成「换成不存在的景点」）
           poiId: poiId > 0 ? poiId : null,
           locked: card.dataset.locked === "true",
-        };
+        });
       });
-      return { dayIndex: index, activities: activities };
+      return { dayIndex: index, activities: activities, additions: additions };
     });
     return { days: days };
   }
@@ -306,9 +388,16 @@
   daysRoot.addEventListener("click", function (event) {
     const button = event.target.closest("[data-action]");
     if (!button) return;
+    const action = button.dataset.action;
+
+    // 「＋ 添加景点」挂在当天列上，不属于某个活动卡片，先单独处理
+    if (action === "add") {
+      openAdd(button.closest(".day-column"));
+      return;
+    }
+
     const card = cardOf(button);
     if (!card) return;
-    const action = button.dataset.action;
 
     if (action === "replace") {
       openReplace(card);

@@ -69,7 +69,29 @@ class GenerateRequest(BaseModel):
     )
 
     variant_count: int = Field(default=2, ge=1, le=3, description="返回方案数 1–3")
+    # 每天玩多久：LIGHT 半天 / STANDARD 白天 / INTENSE 早到晚。
+    # 用枚举而不是自由数字，是为了让理由文案能说清「按几小时上限校验」。
+    pace: str = Field(default="STANDARD", description="每天强度 LIGHT / STANDARD / INTENSE")
+    # 默认 False：同一次行程里同一景点只出现一次。
+    allow_repeat: bool = Field(
+        default=False,
+        alias="allowRepeat",
+        serialization_alias="allowRepeat",
+        description="是否允许同一景点在不同天重复安排",
+    )
     seed: int | None = Field(default=None, description="复现同一套方案用；本 Issue 仅透传")
+
+    @model_validator(mode="after")
+    def _check_pace(self) -> GenerateRequest:
+        """强度只接受三档，写错要给出可选值，而不是静默当标准。"""
+        if self.pace.upper() not in ("LIGHT", "STANDARD", "INTENSE"):
+            raise BusinessError(
+                ErrorCode.PARAM_INVALID,
+                message=f"pace 只能是 LIGHT / STANDARD / INTENSE，收到 {self.pace}",
+                details=[_field("pace", "取值不在允许范围内")],
+            )
+        self.pace = self.pace.upper()
+        return self
 
     @model_validator(mode="after")
     def _check_condition(self) -> GenerateRequest:
@@ -151,6 +173,10 @@ class OutputDay(BaseModel):
         default=None, description="天气码：CLEAR/CLOUDY/OVERCAST/RAIN/STORM/WIND/HEAT"
     )
     weather_text: str | None = Field(default=None, description="展示文本，如「晴 2–9℃」")
+    # 用户抱怨过「一天排得太短」：把当天的实际游览时长与整体跨度算出来给他看，
+    # 比只说「已按上限校验通过」直观。单位分钟（不含通勤的纯游览时长 / 含通勤的跨度）。
+    play_minutes: int = Field(default=0, description="当天活动时长合计（分钟，不含通勤）")
+    span_minutes: int = Field(default=0, description="当天从第一个活动到最后一个活动的跨度")
 
 
 class ConflictOut(BaseModel):
@@ -247,6 +273,22 @@ class AdjustActivityIn(BaseModel):
     locked: bool = Field(default=False, description="是否锁定（锁定后重排保持原位）")
 
 
+class AdjustAddIn(BaseModel):
+    """调整页上「自己加一个景点」。
+
+    和「替换」的区别：替换是把当天某个活动换成同城另一个点，
+    新增是往这一天里插一个原来没有的点（用户「除了你列的，我还想去别的地方」）。
+    同城候选以外的东西不收，避免把别的城市的点塞进行程。
+    """
+
+    model_config = _camel()
+
+    poi_id: int = Field(description="要加入的景点 id，必须属于该行程所在城市")
+    position: int | None = Field(
+        default=None, ge=0, description="插到当天的第几个位置；不传表示追加到末尾"
+    )
+
+
 class AdjustDayIn(BaseModel):
     """一天的新顺序：`activities` 的数组顺序即调整后的游览顺序。"""
 
@@ -254,6 +296,9 @@ class AdjustDayIn(BaseModel):
 
     day_index: int = Field(ge=0, description="第几天，从 0 开始")
     activities: list[AdjustActivityIn] = Field(default_factory=list)
+    additions: list[AdjustAddIn] = Field(
+        default_factory=list, description="这一天新加的景点（原先不在行程里）"
+    )
 
 
 class AdjustRequest(BaseModel):

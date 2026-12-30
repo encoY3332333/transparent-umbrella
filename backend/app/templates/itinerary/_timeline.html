@@ -7,6 +7,10 @@
       <span class="day-meta">
         <span class="muted">{{ day.date }}</span>
         {% if day.weather_text %}<span class="weather-chip">{{ day.weather_text }}</span>{% endif %}
+        {% if day.play_minutes %}
+        {# 当天实际游玩时长：用户抱怨过「一天排太短」，直接把数字摆出来 #}
+        <span class="day-hours">游玩约 {{ "%.1f"|format(day.play_minutes / 60) }} 小时 · {{ day.activities|length }} 个点</span>
+        {% endif %}
       </span>
     </header>
     {% if day.activities %}

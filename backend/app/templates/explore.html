@@ -49,6 +49,21 @@
     <span>人数</span>
     <input type="number" id="people" value="2" min="1" max="20">
   </label>
+  <label class="field">
+    <span>每天玩多久</span>
+    <select id="pace">
+      <option value="LIGHT">轻松 · 约 6 小时</option>
+      <option value="STANDARD" selected>标准 · 约 10 小时</option>
+      <option value="INTENSE">密集 · 约 13 小时</option>
+    </select>
+  </label>
+  <label class="field field-inline">
+    <span>景点重复</span>
+    <span class="inline-check">
+      <input type="checkbox" id="allow-repeat">
+      <span>允许同一景点在不同天重复</span>
+    </span>
+  </label>
 </form>
 
 <div class="explore-filters" id="explore-filters" role="group" aria-label="筛选景点">

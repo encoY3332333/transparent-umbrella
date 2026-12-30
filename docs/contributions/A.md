@@ -199,3 +199,22 @@ ADR-007（技术栈切换）是本项目代价最大的一次决策：Java + Vue
 ## 八、真实性声明
 
 本文件所有数字均可用 GitHub 公开数据复核：PR 列表、Issue 关闭记录、评审评论、main 提交历史。未完成项（#11 待合并、第 3/4 次会议纪要）已如实标注，不以「进行中」冒充「已完成」。
+
+### 3.4 每日强度、调整页加点与「允许重复」（v0.3.2）
+
+上一版把「一天该排几个点」写死在引擎里：默认一天最多 4 个、亲子降到 2 个，用户想「轻松逛」
+或「早到晚密集」只有标签可点，没有对应参数。三处改动：
+
+- `app/engine/packer.py`：`PACE_LIMIT_MINUTES`（6/10/13 小时）、`PACE_MAX_ACTIVITIES`（2/5/6 个）、
+  `REPEAT_DECAY=0.72`。强度只**收紧**不放松——与亲子/多人/预算紧的 2 个点取更小值。
+  `allow_repeat=True` 时候选池不剔除已去过的点，改为对 `repeat_ids` 乘 0.72 降权。
+- `app/services/adjust_service.py`：重排段改为按天构建 `sequence`，先校验 `additions`
+  （同城、同一天不重复），再按 `position` 插入；新活动用 `geo.pair_km` + `geo.road_minutes`
+  估算通勤，时长 90 分钟。
+- `app/engine/feasibility.py`：`from_context` 把 `pace` 映射成 `daily_limit_minutes`。
+  这条改的是**真 bug**：校验器原先写死 600 分钟，选「密集」时引擎排出的 690 分钟方案
+  被自己判成 `PLAN_INFEASIBLE`，用户看到的是「无法生成满足全部硬性约束的方案」。
+
+新增测试 `tests/test_pace_repeat.py`（9 条，强度差异 / 重复降权 / 理由文案）与
+`tests/test_adjust_add.py`（5 条，插入位置 / 同城校验 / 同日去重 / 页面按钮）；
+本轮全量 **416 passed**，ruff / format / mypy 全绿。

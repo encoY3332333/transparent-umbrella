@@ -33,6 +33,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any, Protocol
 
+from app.engine.packer import DEFAULT_PACE, PACE_LIMIT_MINUTES, PACE_MAX_ACTIVITIES
 from app.engine.protocols import (
     ActivityDraft,
     Candidate,
@@ -233,6 +234,9 @@ class _PlanRequestFallback:
     weather_by_day: Mapping[date | None, str]
     travel_minutes: Mapping[tuple[int, int], int] | None = None
     party_size: int | None = None
+    daily_limit_minutes: int | None = None
+    pace_max_activities: int | None = None
+    allow_repeat: bool = False
 
 
 def _build_request(requirement: Requirement, context: PlanContext) -> Any:
@@ -273,6 +277,10 @@ def _build_request(requirement: Requirement, context: PlanContext) -> Any:
         travel_minutes=context.travel_matrix or None,
         # 人数决定每天节奏；`None` 保留旧调用方的行为（测试替身不强制传）。
         party_size=requirement.party_size,
+        # 用户选的强度：LIGHT / STANDARD / INTENSE，映射成单日分钟上限与活动数上限。
+        daily_limit_minutes=PACE_LIMIT_MINUTES.get(getattr(requirement, "pace", DEFAULT_PACE)),
+        pace_max_activities=PACE_MAX_ACTIVITIES.get(getattr(requirement, "pace", DEFAULT_PACE)),
+        allow_repeat=bool(getattr(requirement, "allow_repeat", False)),
     )
 
 

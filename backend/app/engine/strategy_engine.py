@@ -152,6 +152,11 @@ class PlanRequest:
     travel_minutes: Mapping[tuple[int, int], int] | None = None
     # 由编排层传入；人数/预算会影响每天的节奏（多人或预算紧时少排一个点）。
     party_size: int | None = None
+    # 每天玩多久（分钟上限）与最多几个活动，由用户选的强度决定。
+    daily_limit_minutes: int | None = None
+    pace_max_activities: int | None = None
+    # 是否允许同一景点在不同天重复出现。
+    allow_repeat: bool = False
 
 
 class StrategyEngine:
@@ -221,6 +226,14 @@ class StrategyEngine:
     ) -> PlanResult:
         packer = Packer(Scorer(weights))
         ordered = _prefer_must(candidates, must_visit)
+        # 强度与重复策略按「调用方给就用，没给就沿用旧默认」处理：
+        # 测试替身与旧调用方不会因为新增字段而报 TypeError。
+        extra: dict[str, object] = {"must_poi_ids": frozenset(must_visit)}
+        if request.daily_limit_minutes is not None:
+            extra["daily_limit_minutes"] = request.daily_limit_minutes
+        if request.pace_max_activities is not None:
+            extra["pace_max_activities"] = request.pace_max_activities
+        extra["allow_repeat"] = bool(getattr(request, "allow_repeat", False))
         return packer.plan(
             start_date=request.start_date,
             days=request.days,
@@ -229,7 +242,7 @@ class StrategyEngine:
             weather_by_day=request.weather_by_day,
             travel_minutes=request.travel_minutes,
             party_size=request.party_size,
-            must_poi_ids=frozenset(must_visit),
+            **extra,  # type: ignore[arg-type]
         )
 
     def _dedupe(
