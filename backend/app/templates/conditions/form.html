@@ -46,6 +46,13 @@
 </div>
 {% endif %}
 
+{% if picked_names %}
+<div class="notice notice-ok" role="status">
+  <strong>已从地图选点带入 {{ picked_names|length }} 个景点</strong>
+  <p>{{ picked_names|join('、') }}。这些景点已经填进下面的「必去景点」，可以直接提交，也可以在这里改。</p>
+</div>
+{% endif %}
+
 <form class="card form-card" method="post" action="/conditions/validate">
   <div class="form-grid">
     <label class="field">

@@ -188,10 +188,16 @@ def test_form_accepts_poi_name_in_must_and_avoid(client: TestClient) -> None:
 
 
 def test_condition_form_prefills_from_map_picks(client: TestClient) -> None:
-    """地图选点页把城市与勾选的景点带过来时，条件页要预填，不再默认西安的 205。"""
+    """地图选点页带过来的城市与勾选景点要真的「看得见」。
+
+    只把 id 塞进输入框（`value="101,102,103"`）用户根本不知道带回来了什么，
+    所以这里断言：城市被预填、表单上方有话说明带入了几个景点、默认的 205 被清掉。
+    """
     response = client.get("/conditions/new?dest=北京&must=101,102,103")
     assert response.status_code == 200
     body = response.text
     assert 'value="北京"' in body
-    assert 'value="101,102,103"' in body
+    assert "已从地图选点带入" in body
     assert 'value="205"' not in body
+    # 带入的景点要出现在「必去景点」输入框里（id 已被换成名称，至少不是空）
+    assert 'name="mustVisit" value=""' not in body

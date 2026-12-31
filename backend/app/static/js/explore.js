@@ -21,18 +21,6 @@
   const pickedCount = document.getElementById("picked-count");
   const pickedNames = document.getElementById("picked-names");
   const generateBtn = document.getElementById("generate");
-  // 地图选点 → 规划条件页的桥：勾了几个景点就带过去预填「必去」，
-  // 用户不用再手抄一遍编号；没勾任何点时退回默认条件页。
-  const toConditions = document.getElementById("to-conditions");
-  if (toConditions) {
-    toConditions.addEventListener("click", function (ev) {
-      if (!picked.size) return;
-      ev.preventDefault();
-      window.location.href = "/conditions/new?dest=" + encodeURIComponent(city) +
-        "&must=" + Array.from(picked).join(",");
-    });
-  }
-
   const statusNode = document.getElementById("gen-status");
   const noteNode = document.getElementById("map-note");
   const citySelect = document.getElementById("city-select");
@@ -47,6 +35,23 @@
 
   const picked = new Set();
   const markers = new Map();
+
+  // 地图选点 → 规划条件页的桥：勾了几个景点就带过去预填「必去」，
+  // 用户不用再手抄一遍编号；没勾任何点时退回默认条件页（只带城市）。
+  // 必须放在 picked 之后注册：早期版本放在声明前，回调里取 picked 会撞 TDZ，
+  // 表现是「按钮在，但点了什么都没带回」。
+  const toConditions = document.getElementById("to-conditions");
+  if (toConditions) {
+    toConditions.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      let href = "/conditions/new?dest=" + encodeURIComponent(city);
+      if (picked.size) {
+        href += "&must=" + Array.from(picked).join(",");
+      }
+      window.location.href = href;
+    });
+  }
+
   let currentFilter = "all";
   let currentKeyword = "";
   let currentDetailId = null;

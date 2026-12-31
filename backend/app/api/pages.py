@@ -378,6 +378,7 @@ def login_page(
 @router.get("/conditions/new", response_class=HTMLResponse)
 def condition_form(
     request: Request,
+    session: DbDep,
     dest: str | None = None,
     must: str | None = None,
     origin: str | None = None,
@@ -409,12 +410,26 @@ def condition_form(
         form["mustVisit"] = ""
     if origin and origin.strip():
         form["originCity"] = origin.strip()
+    picked_names: list[str] = []
     if must and must.strip():
-        form["mustVisit"] = must.strip()
+        # 地图上勾的是 POI id，直接塞进输入框用户只看到一串数字；这里换成景点名，
+        # 并在表单上方明说「带入了哪几个」，否则用户会觉得「点了按钮什么都没回来」。
+        refs = _parse_poi_refs(must, "必去景点")
+        by_id: dict[int, str] = {}
+        picked_city = str(form["destCity"])
+        try:
+            by_id = {p.id: p.name for p in PoiRepository().read_pois(session, picked_city)}
+        except Exception:  # 城市不认识或 POI 读不到时退回原值，不挡住填条件
+            by_id = {}
+        names = [by_id.get(ref, str(ref)) if isinstance(ref, int) else ref for ref in refs]
+        picked_names = names
+        form["mustVisit"] = "、".join(names)
+        if session.in_transaction():
+            session.rollback()
     return templates.TemplateResponse(
         request,
         "conditions/form.html",
-        _context(request, form=form, result=None, errors=[]),
+        _context(request, form=form, result=None, errors=[], picked_names=picked_names),
     )
 
 
