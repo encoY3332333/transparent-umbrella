@@ -126,7 +126,12 @@
 
   <div class="form-actions">
     <button class="btn" type="submit">校验条件</button>
-    <a class="btn btn-ghost" href="/itineraries/new">去生成行程</a>
+    {# 用 submit + formaction 而不是 <a href>：提交时浏览器会把整张表单
+       （城市/日期/预算/人数/偏好/必去/必避）拼成 query 带过去，
+       生成行程页据此预填，用户不用再抄一遍。 #}
+    <button class="btn btn-ghost" type="submit" formaction="/itineraries/new" formmethod="get">
+      去生成行程
+    </button>
     <a class="btn btn-ghost" href="/">返回首页</a>
     <span class="muted">城市坐标当前使用内置演示表，真实地图接口后续接入。</span>
   </div>

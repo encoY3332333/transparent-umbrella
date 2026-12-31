@@ -109,7 +109,7 @@ def validate_condition(payload: TravelConditionIn) -> ConditionValidationOut:
         _fail(
             ErrorCode.CONDITION_MUST_VISIT_CONFLICT,
             "mustVisit",
-            f"与 avoidPOI 重复: {sorted(overlap)}",
+            f"与 avoidPOI 重复: {sorted(map(str, overlap))}",
         )
 
     origin = _lookup_city(payload.originCity)

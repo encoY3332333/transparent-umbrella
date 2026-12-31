@@ -12,6 +12,17 @@
   </p>
 </section>
 
+{% if carried %}
+<div class="notice notice-ok" role="status">
+  <strong>已从「规划条件」带入</strong>
+  <p>
+    城市、日期、预算、人数、偏好和必去／必避都已按你刚才填的预填好
+    {% if form.mustVisit %}（必去：{{ form.mustVisit }}）{% endif %}。
+    确认没问题直接点「生成行程」，也可以在这里改。
+  </p>
+</div>
+{% endif %}
+
 <div class="plan-layout">
   {# ---------------- 左：条件表单 ---------------- #}
   <form class="card plan-form"
@@ -25,24 +36,24 @@
     <h2>出行条件</h2>
 
     <label>目的地城市
-      <input type="text" name="destCity" value="西安" required maxlength="64">
+      <input type="text" name="destCity" value="{{ form.destCity }}" required maxlength="64">
     </label>
 
     <div class="form-row">
       <label>开始日期
-        <input type="date" name="startDate" value="{{ default_start }}" required>
+        <input type="date" name="startDate" value="{{ form.startDate }}" required>
       </label>
       <label>结束日期
-        <input type="date" name="endDate" value="{{ default_end }}" required>
+        <input type="date" name="endDate" value="{{ form.endDate }}" required>
       </label>
     </div>
 
     <div class="form-row">
       <label>总预算（元）
-        <input type="number" name="budget" value="6000" min="500" step="1" required>
+        <input type="number" name="budget" value="{{ form.budget }}" min="500" step="1" required>
       </label>
       <label>出行人数
-        <input type="number" name="partySize" value="2" min="1" max="20" required>
+        <input type="number" name="partySize" value="{{ form.partySize }}" min="1" max="20" required>
       </label>
     </div>
 
@@ -51,7 +62,7 @@
       {% for tag in ["人文历史", "自然风光", "亲子", "美食", "摄影", "夜生活"] %}
       <label class="tag">
         <input type="checkbox" name="preferenceTags" value="{{ tag }}"
-               {% if tag in ["人文历史", "美食"] %}checked{% endif %}>
+               {% if tag in form.preferenceTags %}checked{% endif %}>
         <span>{{ tag }}</span>
       </label>
       {% endfor %}
@@ -60,10 +71,10 @@
 
     <div class="form-row">
       <label>必去景点（可空）
-        <input type="text" name="mustVisit" placeholder="如：兵马俑、大雁塔">
+        <input type="text" name="mustVisit" value="{{ form.mustVisit }}" placeholder="如：兵马俑、大雁塔">
       </label>
       <label>不想去（可空）
-        <input type="text" name="avoidPOI" placeholder="如：回民街">
+        <input type="text" name="avoidPOI" value="{{ form.avoidPOI }}" placeholder="如：回民街">
       </label>
     </div>
     <p class="muted form-note">可填景点名称或编号，多个用顿号或逗号分隔；填名称时会按该城市景点自动匹配。</p>
@@ -71,9 +82,9 @@
     <div class="form-row">
       <label>每天玩多久
         <select name="pace">
-          <option value="LIGHT">轻松 · 景点里约 4.5 小时（每天 3 个点）</option>
-          <option value="STANDARD" selected>标准 · 景点里约 6 小时（每天 4 个点）</option>
-          <option value="INTENSE">密集 · 景点里约 7 小时（每天 5–6 个点）</option>
+          <option value="LIGHT" {% if form.pace == "LIGHT" %}selected{% endif %}>轻松 · 景点里约 4.5 小时（每天 3 个点）</option>
+          <option value="STANDARD" {% if form.pace == "STANDARD" %}selected{% endif %}>标准 · 景点里约 6 小时（每天 4 个点）</option>
+          <option value="INTENSE" {% if form.pace == "INTENSE" %}selected{% endif %}>密集 · 景点里约 7 小时（每天 5–6 个点）</option>
         </select>
       </label>
       <label>景点重复

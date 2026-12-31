@@ -480,16 +480,53 @@ def new_itinerary(request: Request) -> HTMLResponse:
 
     表单提交走 `hx-post` 到片段接口，本页只负责渲染表单与加载态；
     结果替换进 `#plan-result`，不整页刷新——用户填的条件不会被冲掉。
+
+    支持从「规划条件」页带 query 过来（含地图选点带回的必去景点）：
+    条件页的「去生成行程」是 `formaction=/itineraries/new` + GET，
+    整张表单会变成 query。这里把能映射的字段都预填并提示一句，
+    否则用户刚填完条件、点过来又是一张默认西安的空表。
     """
     templates: Jinja2Templates = request.app.state.templates
     start = date.today() + timedelta(days=7)
+    q = request.query_params
+
+    def _text(key: str, fallback: str = "") -> str:
+        return (q.get(key) or fallback).strip()
+
+    def _date(key: str, fallback: str) -> str:
+        raw = _text(key)
+        try:
+            return date.fromisoformat(raw).isoformat() if raw else fallback
+        except ValueError:
+            return fallback
+
+    tags = [t for t in q.getlist("preferenceTags") if t][:6]
+    form = {
+        "originCity": _text("originCity"),
+        "destCity": _text("destCity", "西安"),
+        "startDate": _date("startDate", start.isoformat()),
+        "endDate": _date("endDate", (start + timedelta(days=3)).isoformat()),
+        "budget": _text("budget", "6000"),
+        "partySize": _text("partySize", "2"),
+        "mustVisit": _text("mustVisit"),
+        "avoidPOI": _text("avoidPOI"),
+        # 条件页的强度档与生成页的「每天玩多久」是同一个枚举，直接映射
+        "pace": (_text("pace", "STANDARD") or "STANDARD").upper(),
+        "preferenceTags": tags or ["人文历史", "美食"],
+    }
+    if form["pace"] not in {"LIGHT", "STANDARD", "INTENSE"}:
+        form["pace"] = "STANDARD"
+    # 只有真的带了字段才提示，直接点导航栏进来时不该出现「已带入」
+    carried = any(key in q for key in ("destCity", "mustVisit", "originCity", "budget"))
     return templates.TemplateResponse(
         request,
         "itineraries/new.html",
         _context(
             request,
-            default_start=start.isoformat(),
-            default_end=(start + timedelta(days=3)).isoformat(),
+            form=form,
+            carried=carried,
+            default_start=form["startDate"],
+            default_end=form["endDate"],
         ),
     )
 

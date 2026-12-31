@@ -32,8 +32,12 @@ class TravelConditionIn(BaseModel):
     partySize: int
     partyType: PartyType = PartyType.SOLO
     preferenceTags: list[str] = Field(default_factory=list)
-    mustVisit: list[int] = Field(default_factory=list)
-    avoidPOI: list[int] = Field(default_factory=list)
+    # 与 `GenerateRequest` 保持同一契约：既收景点 id 也收景点名。
+    # 用户记不住编号，条件页只填「陕西历史博物馆」时若这里只允许 int，
+    # 校验会回一串 `mustVisit.0: Input should be a valid integer`，等于把
+    # 「必去可填名称」挡在最后一道门上。校验层只做交集冲突检查，不需要 id。
+    mustVisit: list[int | str] = Field(default_factory=list)
+    avoidPOI: list[int | str] = Field(default_factory=list)
 
 
 class ResolvedCity(BaseModel):
