@@ -9,10 +9,11 @@ from __future__ import annotations
 
 from datetime import date
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
 
 from app.core.errors import BusinessError, ErrorCode, FieldError
+from app.engine.party import normalize_party_type
 
 
 def _camel() -> ConfigDict:
@@ -55,8 +56,17 @@ class GenerateRequest(BaseModel):
     party_size: int = Field(default=1, ge=1, le=20)
 
     origin_city: str | None = Field(default=None, max_length=64)
+    # 出行团型：条件页传 `FAMILY` 这样的枚举，老表单/老数据可能传「亲子」。
+    # 统一在这里归一成枚举，引擎侧只按枚举判断亲子降档，不再各自比较中文。
     party_type: str | None = None
     preference_tags: list[str] = Field(default_factory=list, max_length=6)
+
+    @field_validator("party_type")
+    @classmethod
+    def _normalize_party_type(cls, value: str | None) -> str | None:
+        """「亲子」与 `FAMILY` 是同一个团型，入口处就统一，别让引擎去猜。"""
+        return normalize_party_type(value)
+
     # int 是 POI id（docs/api.md 2.1 契约），str 是景点名称：
     # 用户在页面上看到的是「西湖」而不是 205，只收 id 会让必去/必避在演示时
     # 直接 400。名称由路由按该城市 POI 池解析成 id，解析失败给可读提示。

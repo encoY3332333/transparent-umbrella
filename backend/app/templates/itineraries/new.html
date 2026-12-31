@@ -58,14 +58,25 @@
     </div>
     <p class="muted small">不填就按 09:00 开始排。下午才到、末日中午就走，填上这两项，行程不会硬塞上午的点。</p>
 
-    <div class="form-row">
+    <div class="form-row" style="grid-template-columns: 1fr 1fr 1fr;">
       <label>总预算（元）
         <input type="number" name="budget" value="{{ form.budget }}" min="500" step="1" required>
       </label>
       <label>出行人数
         <input type="number" name="partySize" value="{{ form.partySize }}" min="1" max="20" required>
       </label>
+      <label>同行构成
+        <select name="partyType">
+          {% for value, label in [('SOLO', '独自出行'), ('COUPLE', '情侣/伴侣'), ('FAMILY', '家庭'), ('FRIENDS', '朋友结伴')] %}
+          <option value="{{ value }}" {% if form.partyType == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
     </div>
+    <p class="muted form-note">
+      选「家庭」团型会自动降低节奏：每天最多 2 个活动，优先亲子标签点并留出休息时间；
+      「亲子」标签只影响偏好匹配，不再改变每天排几个点。
+    </p>
 
     <fieldset class="tags">
       <legend>偏好标签（最多 6 个）</legend>
@@ -77,7 +88,6 @@
       </label>
       {% endfor %}
     </fieldset>
-    <p class="muted form-note">选「亲子」会自动降低节奏：每天最多 2 个活动，优先亲子标签点并留出休息时间。</p>
 
     <div class="form-row">
       <label>必去景点（可空）
@@ -92,9 +102,9 @@
     <div class="form-row">
       <label>每天玩多久
         <select name="pace">
-          <option value="LIGHT" {% if form.pace == "LIGHT" %}selected{% endif %}>轻松 · 景点里约 4.5 小时（每天 3 个点）</option>
-          <option value="STANDARD" {% if form.pace == "STANDARD" %}selected{% endif %}>标准 · 景点里约 6 小时（每天 4 个点）</option>
-          <option value="INTENSE" {% if form.pace == "INTENSE" %}selected{% endif %}>密集 · 景点里约 7 小时（每天 5–6 个点）</option>
+          <option value="LIGHT" {% if form.pace == "LIGHT" %}selected{% endif %}>轻松 · 景点里约 4.5 小时（最多 3 个点）</option>
+          <option value="STANDARD" {% if form.pace == "STANDARD" %}selected{% endif %}>标准 · 景点里约 7.5 小时（最多 5 个点）</option>
+          <option value="INTENSE" {% if form.pace == "INTENSE" %}selected{% endif %}>密集 · 景点里约 7 小时（最多 6 个点）</option>
         </select>
       </label>
       <label>景点重复

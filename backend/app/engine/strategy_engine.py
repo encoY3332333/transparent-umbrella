@@ -26,6 +26,7 @@ from app.engine.packer import (
     Packer,
     PlanResult,
 )
+from app.engine.party import is_family
 from app.engine.scorer import (
     Scorer,
     TouristProfile,
@@ -199,7 +200,10 @@ class StrategyEngine:
             weights = (
                 self.base_weights if pert is None else self.base_weights.perturbed(pert[0], pert[1])
             )
-            if "亲子" in request.tourist.preference_tags:
+            # 亲子团型的判断只认团型（`FAMILY` / 「亲子」），不认偏好标签：
+            # 标签里的「亲子」只是「这个点适合带娃」，把它当团型会让勾了科技馆
+            # 的普通游客被静默降档，同时也会和 packer 的团型判断吵起来。
+            if is_family(request.tourist.party_type):
                 # 亲子出行不是简单加一个标签：降低每天强度，并把偏好权重抬高，
                 # 让博物馆/亲子乐园等命中点更稳地进入方案。
                 weights = weights.perturbed("pref", 0.15)
@@ -208,8 +212,8 @@ class StrategyEngine:
             if request.tourist.preference_tags:
                 tags = "、".join(sorted(request.tourist.preference_tags))
                 reasons.append(f"已优先匹配偏好标签：{tags}")
-            if "亲子" in request.tourist.preference_tags:
-                reasons.append("亲子出行：每天最多 2 个活动，优先亲子标签点并留出休息时间")
+            if is_family(request.tourist.party_type):
+                reasons.append("亲子团型：每天最多 2 个活动，优先亲子标签点并留出休息时间")
             plan = PlanResult(
                 days=plan.days,
                 reasons=(f"【{label}】", *reasons),

@@ -26,6 +26,7 @@ from app.core.errors import BusinessError, ErrorCode
 from app.core.security import TokenError
 from app.engine import geo
 from app.engine.packer import is_outdoor, is_weather_hostile
+from app.engine.party import normalize_party_type
 from app.engine.selector import Poi
 from app.models.itinerary import Itinerary
 from app.schemas.condition import ConditionValidationOut, TravelConditionIn
@@ -550,6 +551,9 @@ def new_itinerary(request: Request) -> HTMLResponse:
         "endDate": _date("endDate", (start + timedelta(days=3)).isoformat()),
         "budget": _text("budget", "6000"),
         "partySize": _text("partySize", "2"),
+        # 团型从条件页带过来（条件页「去生成行程」是 GET，整张表单变成 query）：
+        # 不接这个字段，用户选了「家庭」，生成页一开又变回默认，亲子降档白选。
+        "partyType": normalize_party_type(_text("partyType", "SOLO")) or "SOLO",
         "mustVisit": _text("mustVisit"),
         "avoidPOI": _text("avoidPOI"),
         "arrivalTime": _text("arrivalTime"),

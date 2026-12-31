@@ -86,7 +86,7 @@
     <label class="field">
       <span>每天玩多久</span>
       <select name="pace">
-        {% for value, label in [('LIGHT', '轻松 · 景点里约 4.5 小时'), ('STANDARD', '标准 · 景点里约 6 小时'), ('INTENSE', '密集 · 景点里约 7 小时')] %}
+        {% for value, label in [('LIGHT', '轻松 · 景点里约 4.5 小时'), ('STANDARD', '标准 · 景点里约 7.5 小时'), ('INTENSE', '密集 · 景点里约 7 小时')] %}
         <option value="{{ value }}" {% if form.get('pace') == value %}selected{% endif %}>{{ label }}</option>
         {% endfor %}
       </select>

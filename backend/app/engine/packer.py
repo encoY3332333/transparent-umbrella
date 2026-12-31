@@ -21,6 +21,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date, time, timedelta
 
 from app.engine import geo
+from app.engine.party import is_family
 from app.engine.scorer import (
     OUTDOOR_CATEGORIES,
     Scorer,
@@ -299,7 +300,9 @@ class Packer:
         # 适合带娃去，不代表这一家人带娃——曾经拿标签推断团型，导致用户在地图
         # 上勾了几个科技馆/博物馆，就被自动降成「每天 2 个点」，他选的
         # 「每天 10 小时」形同虚设。
-        family_mode = (tourist.party_type or "").strip() == "亲子"
+        # 团型判定统一走 `party.is_family()`：条件页传的是 `FAMILY`，老代码里
+        # 写的是「亲子」，这里再写死一个字符串就又是「选了家庭却没降档」。
+        family_mode = is_family(tourist.party_type)
         # 人多/预算紧不再直接砍掉活动数量：用户选了几小时，就该按几小时排。
         # 亲子团型是唯一例外——带小孩硬塞满一天是真难受，最多降到「轻松」档。
         if family_mode and (max_activities is None or max_activities > 2):
