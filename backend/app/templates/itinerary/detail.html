@@ -5,7 +5,7 @@
 
 {% block head %}
 {% if map_available %}
-<link rel="stylesheet" href="{{ url_for('static', path='vendor/leaflet/leaflet.css') }}">
+<link rel="stylesheet" href="{{ asset_url('vendor/leaflet/leaflet.css') }}">
 {% endif %}
 {% endblock %}
 
@@ -156,8 +156,8 @@
   <div id="activity-drawer" class="activity-drawer" aria-live="polite"></div>
 </section>
 {% if map_available %}
-<script src="{{ url_for('static', path='vendor/leaflet/leaflet.js') }}"></script>
-<script src="{{ url_for('static', path='js/base-map.js') }}"></script>
-<script src="{{ url_for('static', path='js/itinerary-map.js') }}"></script>
+<script src="{{ asset_url('vendor/leaflet/leaflet.js') }}"></script>
+<script src="{{ asset_url('js/base-map.js') }}"></script>
+<script src="{{ asset_url('js/itinerary-map.js') }}"></script>
 {% endif %}
 {% endblock %}

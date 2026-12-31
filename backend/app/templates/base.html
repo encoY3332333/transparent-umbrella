@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ app_name }}{% endblock %} · SmartTrip</title>
-  <link rel="stylesheet" href="{{ url_for('static', path='css/app.css') }}">
+  <link rel="stylesheet" href="{{ asset_url('css/app.css') }}">
   {# 前端依赖一律本地文件，不引 CDN：答辩现场断网也要能跑（Issue #1） #}
-  <script src="{{ url_for('static', path='vendor/htmx.min.js') }}" defer></script>
-  <script src="{{ url_for('static', path='vendor/alpine.min.js') }}" defer></script>
+  <script src="{{ asset_url('vendor/htmx.min.js') }}" defer></script>
+  <script src="{{ asset_url('vendor/alpine.min.js') }}" defer></script>
   {% block head %}{% endblock %}
 </head>
 <body>
