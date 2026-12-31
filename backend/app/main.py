@@ -57,6 +57,8 @@ def ensure_schema(settings: Settings) -> None:
 # 不涉及数据搬迁；正式环境仍应走 alembic。
 _DEMO_COLUMNS: tuple[tuple[str, str, str], ...] = (
     ("itinerary", "must_visit_json", "TEXT NOT NULL DEFAULT '[]'"),
+    ("itinerary", "arrival_time", "VARCHAR(5)"),
+    ("itinerary", "departure_time", "VARCHAR(5)"),
 )
 
 

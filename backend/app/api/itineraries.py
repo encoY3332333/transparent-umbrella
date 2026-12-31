@@ -94,6 +94,8 @@ def _requirement(payload: GenerateRequest, pois: Sequence[Poi], session: Session
         variant_count=payload.variant_count,
         pace=payload.pace,
         allow_repeat=payload.allow_repeat,
+        arrival_time=payload.arrival_time,
+        departure_time=payload.departure_time,
     )
 
 
@@ -288,6 +290,8 @@ def _to_out(itinerary: Itinerary, conflicts: list[Conflict]) -> ItineraryOut:
             for c in conflicts
         ],
         days=days,
+        arrival_time=itinerary.arrival_time,
+        departure_time=itinerary.departure_time,
         budget_summary=budget_view[0],
         budget_suggestions=list(budget_view[1]),
         reduction_steps=budget_view[2],

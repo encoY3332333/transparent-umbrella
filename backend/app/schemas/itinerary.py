@@ -79,6 +79,19 @@ class GenerateRequest(BaseModel):
         serialization_alias="allowRepeat",
         description="是否允许同一景点在不同天重复安排",
     )
+    # 首日几点到、末日几点走（"HH:MM"）。不填就按标准 09:00 起、按强度时长收。
+    arrival_time: str | None = Field(
+        default=None,
+        alias="arrivalTime",
+        serialization_alias="arrivalTime",
+        description="首日到达时间 HH:MM，如 14:00",
+    )
+    departure_time: str | None = Field(
+        default=None,
+        alias="departureTime",
+        serialization_alias="departureTime",
+        description="末日离开时间 HH:MM，如 12:00",
+    )
     seed: int | None = Field(default=None, description="复现同一套方案用；本 Issue 仅透传")
 
     @model_validator(mode="after")
@@ -91,6 +104,30 @@ class GenerateRequest(BaseModel):
                 details=[_field("pace", "取值不在允许范围内")],
             )
         self.pace = self.pace.upper()
+        return self
+
+    @model_validator(mode="after")
+    def _check_window(self) -> GenerateRequest:
+        """到达/离开时间只接受 HH:MM；写错要指出是哪个字段。"""
+        import re
+
+        for attr, field in (
+            ("arrival_time", "arrivalTime"),
+            ("departure_time", "departureTime"),
+        ):
+            raw = getattr(self, attr)
+            if raw in (None, ""):
+                setattr(self, attr, None)
+                continue
+            text = str(raw).strip()
+            if not re.fullmatch(r"([01]?\d|2[0-3]):[0-5]\d", text):
+                raise BusinessError(
+                    ErrorCode.PARAM_INVALID,
+                    message=f"{field} 只接受 HH:MM 格式，收到 {raw}",
+                    details=[_field(field, "期望形如 14:00")],
+                )
+            hour, minute = text.split(":")
+            setattr(self, attr, f"{int(hour):02d}:{int(minute):02d}")
         return self
 
     @model_validator(mode="after")
@@ -237,6 +274,9 @@ class ItineraryOut(BaseModel):
     reasons: list[dict[str, str]]
     conflicts: list[ConflictOut]
     days: list[OutputDay]
+    # 首日到达 / 末日离开时间；None 表示按标准整天排（兼容旧行程）。
+    arrival_time: str | None = None
+    departure_time: str | None = None
     # Issue #7 新增，全部带默认值以兼容旧的构造点与既有测试。
     budget_summary: BudgetSummaryOut | None = None
     budget_suggestions: list[str] = Field(default_factory=list)

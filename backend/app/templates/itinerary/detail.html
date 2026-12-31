@@ -16,7 +16,9 @@
     <div>
       <h1>{{ itinerary.title }}</h1>
       <p class="muted">
-        {{ itinerary.start_date }} 出发 ·
+        {{ itinerary.start_date }} 出发
+        {%- if itinerary.arrival_time %} · 首日 {{ itinerary.arrival_time }} 到达{% endif %}
+        {%- if itinerary.departure_time %} · 末日 {{ itinerary.departure_time }} 离开{% endif %} ·
         <span class="status-pill">{{ status_labels.get(itinerary.status, itinerary.status) }}</span>
       </p>
     </div>
@@ -38,9 +40,9 @@
       {% for item in must_scheduled %}
       <li>已排入：{{ item.name }} · Day {{ item.day_no }} {{ item.time }}</li>
       {% endfor %}
-      {% for name in must_missing %}
+      {% for item in must_missing %}
       <li class="conflict-warn">
-        没有排进去：{{ name }}（这套行程每天最多排几个点、同一天又只在同一片区游玩，它没能塞进任何一天；想全部去，可在「重新规划」里把「每天玩多久」调长，或多给一天）
+        没有排进去：{{ item.name }}（{{ item.reason }}）
       </li>
       {% endfor %}
     </ul>

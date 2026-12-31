@@ -86,6 +86,10 @@ class Itinerary(Base):
     # 结果页据此标「必去」徽标、说明「按你选的哪些景点生成」，
     # 也用来回答「我选的景点到底排进去没有」——只存 id，名称回查时再取。
     must_visit_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    # 首日几点到、末日几点走（"HH:MM"）。None = 按标准 09:00 起、按强度时长收。
+    # 存下来是为了结果页能写清「14:00 到达、12:00 离开」，重新规划时也能带回。
+    arrival_time: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    departure_time: Mapped[str | None] = mapped_column(String(5), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False

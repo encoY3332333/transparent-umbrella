@@ -43,6 +43,10 @@ class Requirement:
     pace: str = "STANDARD"
     # 是否允许同一景点在不同天重复安排。默认 False：一次行程里不重复。
     allow_repeat: bool = False
+    # 首日最早几点开始、末日最晚几点结束（"HH:MM"）。None = 按标准 09:00 起、
+    # 按强度时长收。用户下午才到、末日中午就走，行程不该还从早上排满。
+    arrival_time: str | None = None
+    departure_time: str | None = None
 
 
 @dataclass(frozen=True)

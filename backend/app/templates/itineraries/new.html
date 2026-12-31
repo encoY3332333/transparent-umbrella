@@ -49,6 +49,16 @@
     </div>
 
     <div class="form-row">
+      <label>第一天到达时间
+        <input type="time" name="arrivalTime" value="{{ form.arrivalTime }}" step="60">
+      </label>
+      <label>最后一天离开时间
+        <input type="time" name="departureTime" value="{{ form.departureTime }}" step="60">
+      </label>
+    </div>
+    <p class="muted small">不填就按 09:00 开始排。下午才到、末日中午就走，填上这两项，行程不会硬塞上午的点。</p>
+
+    <div class="form-row">
       <label>总预算（元）
         <input type="number" name="budget" value="{{ form.budget }}" min="500" step="1" required>
       </label>

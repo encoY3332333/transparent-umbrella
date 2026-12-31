@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Sequence
 from datetime import date, timedelta
 from typing import Any
 from urllib.parse import quote
@@ -23,10 +24,13 @@ from app.core.config import get_settings
 from app.core.deps import CurrentTouristDep, DbDep, OptionalTouristDep
 from app.core.errors import BusinessError, ErrorCode
 from app.core.security import TokenError
+from app.engine import geo
+from app.engine.packer import is_outdoor, is_weather_hostile
+from app.engine.selector import Poi
 from app.models.itinerary import Itinerary
 from app.schemas.condition import ConditionValidationOut, TravelConditionIn
 from app.schemas.feedback import ALLOWED_TAGS
-from app.schemas.itinerary import ItineraryOut, hhmm
+from app.schemas.itinerary import ItineraryOut, OutputDay, hhmm
 from app.services.condition_service import validate_condition
 from app.services.poi_catalog import category_label, poi_card
 from app.services.poi_repository import (
@@ -322,7 +326,7 @@ def _detail_context(session: Any, itinerary_id: int) -> dict[str, Any]:
 
 def _must_visit_context(
     session: Any, itinerary: Itinerary, out: ItineraryOut
-) -> tuple[list[dict[str, Any]], list[str]]:
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """用户点名的必去景点落到了哪一天，以及哪些没排进去。
 
     「勾了景点但结果看起来跟默认路线一样」是地图选点最容易被误解的地方：
@@ -339,7 +343,16 @@ def _must_visit_context(
             if activity.poi_id in must_ids and activity.poi_id not in placed:
                 placed[activity.poi_id] = (day.day_no, activity.start_time, activity.poi_name)
 
-    names = {poi.id: poi.name for poi in PoiRepository().read_pois(session, out.city)}
+    pois = {poi.id: poi for poi in PoiRepository().read_pois(session, out.city)}
+    placed_pois = [
+        pois[activity.poi_id]
+        for day in out.days
+        for activity in day.activities
+        if activity.poi_id in pois
+    ]
+    hostile_days = [
+        day for day in out.days if day.weather is not None and is_weather_hostile(day.weather)
+    ]
     scheduled = [
         {
             "poi_id": poi_id,
@@ -349,8 +362,37 @@ def _must_visit_context(
         }
         for poi_id, info in sorted(placed.items(), key=lambda item: (item[1][0], item[1][1]))
     ]
-    missing = [names.get(poi_id, f"景点 {poi_id}") for poi_id in sorted(must_ids - set(placed))]
+    # 「为什么没排进去」必须说清是哪一类，不能一律甩给「天数或预算不够」：
+    # 用户被这条笼统归因气过一次（预算明明够、还给多了一天）。三种真实原因：
+    # 天气禁排户外、离整趟行程太远、当天时长与点数已排满。
+    missing = [
+        {
+            "poi_id": poi_id,
+            "name": pois[poi_id].name if poi_id in pois else f"景点 {poi_id}",
+            "reason": _missing_reason(pois.get(poi_id), placed_pois, hostile_days),
+        }
+        for poi_id in sorted(must_ids - set(placed))
+    ]
     return scheduled, missing
+
+
+def _missing_reason(
+    poi: Poi | None, placed_pois: Sequence[Poi], hostile_days: Sequence[OutputDay]
+) -> str:
+    """一个必去景点没排进去，具体卡在哪一条。"""
+    if poi is not None and is_outdoor(poi) and hostile_days:
+        names = "、".join(day.date.strftime("%m-%d") for day in hostile_days[:2])
+        return f"{names} 天气不适宜户外，那天只排室内；其它天的时长与片区内也放不下它"
+    if poi is not None and placed_pois:
+        distances = [
+            km for km in (geo.pair_km(poi, other) for other in placed_pois) if km is not None
+        ]
+        if distances and min(distances) > 30:
+            return (
+                f"离最近的行程点 {min(distances):.0f} 公里，"
+                "单独跑一趟会占掉大半天；想带上它，可以多给一天"
+            )
+    return "每天的游玩时长和景点数已经排满：把「每天玩多久」调长一些，或多给一天就能带上"
 
 
 @router.get("/login", response_class=HTMLResponse)
@@ -510,6 +552,8 @@ def new_itinerary(request: Request) -> HTMLResponse:
         "partySize": _text("partySize", "2"),
         "mustVisit": _text("mustVisit"),
         "avoidPOI": _text("avoidPOI"),
+        "arrivalTime": _text("arrivalTime"),
+        "departureTime": _text("departureTime"),
         # 条件页的强度档与生成页的「每天玩多久」是同一个枚举，直接映射
         "pace": (_text("pace", "STANDARD") or "STANDARD").upper(),
         "preferenceTags": tags or ["人文历史", "美食"],

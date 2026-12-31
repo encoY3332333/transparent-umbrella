@@ -159,6 +159,9 @@ class PlanRequest:
     visit_minutes: int | None = None
     # 是否允许同一景点在不同天重复出现。
     allow_repeat: bool = False
+    # 首日到达 / 末日离开时间（"HH:MM"），None 表示按标准整天排。
+    arrival_time: str | None = None
+    departure_time: str | None = None
 
 
 class StrategyEngine:
@@ -239,6 +242,10 @@ class StrategyEngine:
         if request.pace_max_activities is not None:
             extra["pace_max_activities"] = request.pace_max_activities
         extra["allow_repeat"] = bool(getattr(request, "allow_repeat", False))
+        for window_key in ("arrival_time", "departure_time"):
+            window_value = getattr(request, window_key, None)
+            if window_value:
+                extra[window_key] = window_value
         return packer.plan(
             start_date=request.start_date,
             days=request.days,

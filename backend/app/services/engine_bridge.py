@@ -290,6 +290,10 @@ def _build_request(requirement: Requirement, context: PlanContext) -> Any:
         pace_max_activities=PACE_MAX_ACTIVITIES.get(getattr(requirement, "pace", DEFAULT_PACE)),
         visit_minutes=PACE_VISIT_MINUTES.get(getattr(requirement, "pace", DEFAULT_PACE)),
         allow_repeat=bool(getattr(requirement, "allow_repeat", False)),
+        # 首日到达 / 末日离开：用户 14:00 才落地、12:00 就走，不能再按 09:00
+        # 排满一整天（现场反馈）。
+        arrival_time=getattr(requirement, "arrival_time", None),
+        departure_time=getattr(requirement, "departure_time", None),
     )
 
 

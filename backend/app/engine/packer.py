@@ -273,6 +273,8 @@ class Packer:
         daily_limit_minutes: int = DAILY_LIMIT_MINUTES,
         pace_max_activities: int | None = None,
         allow_repeat: bool = False,
+        arrival_time: str | None = None,
+        departure_time: str | None = None,
     ) -> PlanResult:
         """生成一套方案。
 
@@ -281,6 +283,10 @@ class Packer:
         的恶劣天气才按 BR-08 禁排户外。
         `party_size` 会按人数和人均预算调整每日排点节奏（多人/预算紧时每天 2 个点），
         避免把“便宜”直接等同于“塞满”。
+
+        `arrival_time` / `departure_time` 是「首日几点到、末日几点走」：
+        原来四天行程一律 09:00 开始、按整天排，用户 14:00 才落地就被排了
+        上午两个点，最后一天 12:00 的高铁也照样排到下午。
         """
         if days < 1:
             raise ValueError("days 必须 >= 1")
@@ -308,27 +314,43 @@ class Packer:
         # 但要记住它们，后面几天再排时按 `REPEAT_DECAY` 降权。
         visited: set[int] = set()
 
+        # 额度承接：某天既排不满（天气禁排、片区里点太少）又没有更好选择时，
+        # 把没用掉的额度留给后面的天，而不是让「后两天时间这么空，却还有一堆
+        # 没排进去」。上限只多给 2 个，别把轻松档直接排成密集档。
+        carry = 0
         for offset in range(days):
             current_day = start_date + timedelta(days=offset)
             weather = weather_for(weather_by_day, current_day)
+            # 首日几点到、末日几点走：不填就按标准 09:00 起、按强度时长收。
+            start_today = day_start
+            limit_today = daily_limit_minutes
+            if offset == 0 and arrival_time:
+                start_today = max(start_today, _parse_time(arrival_time))
+            if offset == days - 1 and departure_time:
+                limit_today = min(
+                    limit_today,
+                    _minutes(_parse_time(departure_time)) - _minutes(start_today),
+                )
             plan = self._plan_one_day(
                 day=current_day,
                 candidates=remaining,
                 tourist=tourist,
                 weather=weather,
                 matrix=matrix,
-                day_start=day_start,
-                max_activities=max_activities,
+                day_start=start_today,
+                max_activities=(None if max_activities is None else max_activities + carry),
                 must_poi_ids=must_poi_ids,
                 preferred_ids=must_by_day[offset] if must_by_day else frozenset(),
                 clustered=bool(must_by_day),
                 # 只有最后一天才允许为「不空天」放宽片区：
                 # 前面几天放宽会把远点硬塞进来，而它本可以留给后面的天。
                 relax_allowed=offset == days - 1,
-                day_limit_minutes=daily_limit_minutes,
+                day_limit_minutes=limit_today,
                 repeat_ids=frozenset(visited),
             )
             day_plans.append(plan)
+            if max_activities is not None:
+                carry = max(-2, min(2, carry + max_activities - plan.activity_count))
             used = {a.poi_id for a in plan.activities}
             if allow_repeat:
                 # 用户明确选了「可以再去同一个地方」：池子不动，只记录去过
@@ -398,10 +420,32 @@ class Packer:
         for poi in located:
             near = min(range(len(seeds)), key=lambda i: (_d(poi, seeds[i]), i))
             buckets[near].add(poi.id)
-        # 片区数可能少于天数（点都挤在一处），补齐成每片配一天、多余的天留空团。
-        while len(buckets) < days:
-            buckets.append(set())
-        return [frozenset(b) for b in buckets]
+        return self._allocate_days(buckets, days, per_day_cap)
+
+    @staticmethod
+    def _allocate_days(
+        buckets: Sequence[set[int]], days: int, per_day_cap: int
+    ) -> list[frozenset[int]]:
+        """把片区团摊到 `days` 天上：点数多的团占多天。
+
+        原来一片区只配一天，城里 7 个点也挤在一天（装 3 个、丢 4 个），
+        而 100 公里外的龙南只有 1 个点却独占一天——两头都浪费。改成按
+        「点数 ÷ 每天上限」向上取整分天数，团不够分的时候宁可让远处的
+        小团降级成普通候选，也不让它空占一天。
+        """
+        slots: list[frozenset[int]] = [frozenset() for _ in range(days)]
+        groups = [b for b in buckets if b]
+        # 点数多的团先挑天；同样多时按 POI id 稳定排序，保证结果可复现。
+        groups.sort(key=lambda b: (-len(b), min(b)))
+        left = days
+        for index, bucket in enumerate(groups):
+            groups_left = len(groups) - index
+            need = max(1, -(-len(bucket) // max(1, per_day_cap)))
+            alloc = max(0, min(need, left - (groups_left - 1)))
+            for day_index in [d for d in range(days) if not slots[d]][:alloc]:
+                slots[day_index] = frozenset(bucket)
+            left -= alloc
+        return slots
 
     # ------------------------------------------------------------ 单日
     def _plan_one_day(
