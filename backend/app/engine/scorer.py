@@ -130,6 +130,9 @@ class TouristProfile:
 
     preference_tags: frozenset[str] = frozenset()
     budget: float = 1000.0
+    # 用户显式选定的出行团型（如「亲子」）。只有它才代表「这家人带小孩」，
+    # 不能拿景点标签里的「亲子」推断团型——那只是这个景点适合带娃去。
+    party_type: str | None = None
 
 
 def pref_match(poi: Poi, tourist: TouristProfile) -> float:

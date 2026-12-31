@@ -9,10 +9,11 @@ from __future__ import annotations
 
 from datetime import date
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
 
 from app.core.errors import BusinessError, ErrorCode, FieldError
+from app.engine.party import normalize_party_type
 
 
 def _camel() -> ConfigDict:
@@ -55,8 +56,17 @@ class GenerateRequest(BaseModel):
     party_size: int = Field(default=1, ge=1, le=20)
 
     origin_city: str | None = Field(default=None, max_length=64)
+    # 出行团型：条件页传 `FAMILY` 这样的枚举，老表单/老数据可能传「亲子」。
+    # 统一在这里归一成枚举，引擎侧只按枚举判断亲子降档，不再各自比较中文。
     party_type: str | None = None
     preference_tags: list[str] = Field(default_factory=list, max_length=6)
+
+    @field_validator("party_type")
+    @classmethod
+    def _normalize_party_type(cls, value: str | None) -> str | None:
+        """「亲子」与 `FAMILY` 是同一个团型，入口处就统一，别让引擎去猜。"""
+        return normalize_party_type(value)
+
     # int 是 POI id（docs/api.md 2.1 契约），str 是景点名称：
     # 用户在页面上看到的是「西湖」而不是 205，只收 id 会让必去/必避在演示时
     # 直接 400。名称由路由按该城市 POI 池解析成 id，解析失败给可读提示。
@@ -69,7 +79,66 @@ class GenerateRequest(BaseModel):
     )
 
     variant_count: int = Field(default=2, ge=1, le=3, description="返回方案数 1–3")
+    # 每天玩多久：LIGHT 半天 / STANDARD 白天 / INTENSE 早到晚。
+    # 用枚举而不是自由数字，是为了让理由文案能说清「按几小时上限校验」。
+    pace: str = Field(default="STANDARD", description="每天强度 LIGHT / STANDARD / INTENSE")
+    # 默认 False：同一次行程里同一景点只出现一次。
+    allow_repeat: bool = Field(
+        default=False,
+        alias="allowRepeat",
+        serialization_alias="allowRepeat",
+        description="是否允许同一景点在不同天重复安排",
+    )
+    # 首日几点到、末日几点走（"HH:MM"）。不填就按标准 09:00 起、按强度时长收。
+    arrival_time: str | None = Field(
+        default=None,
+        alias="arrivalTime",
+        serialization_alias="arrivalTime",
+        description="首日到达时间 HH:MM，如 14:00",
+    )
+    departure_time: str | None = Field(
+        default=None,
+        alias="departureTime",
+        serialization_alias="departureTime",
+        description="末日离开时间 HH:MM，如 12:00",
+    )
     seed: int | None = Field(default=None, description="复现同一套方案用；本 Issue 仅透传")
+
+    @model_validator(mode="after")
+    def _check_pace(self) -> GenerateRequest:
+        """强度只接受三档，写错要给出可选值，而不是静默当标准。"""
+        if self.pace.upper() not in ("LIGHT", "STANDARD", "INTENSE"):
+            raise BusinessError(
+                ErrorCode.PARAM_INVALID,
+                message=f"pace 只能是 LIGHT / STANDARD / INTENSE，收到 {self.pace}",
+                details=[_field("pace", "取值不在允许范围内")],
+            )
+        self.pace = self.pace.upper()
+        return self
+
+    @model_validator(mode="after")
+    def _check_window(self) -> GenerateRequest:
+        """到达/离开时间只接受 HH:MM；写错要指出是哪个字段。"""
+        import re
+
+        for attr, field in (
+            ("arrival_time", "arrivalTime"),
+            ("departure_time", "departureTime"),
+        ):
+            raw = getattr(self, attr)
+            if raw in (None, ""):
+                setattr(self, attr, None)
+                continue
+            text = str(raw).strip()
+            if not re.fullmatch(r"([01]?\d|2[0-3]):[0-5]\d", text):
+                raise BusinessError(
+                    ErrorCode.PARAM_INVALID,
+                    message=f"{field} 只接受 HH:MM 格式，收到 {raw}",
+                    details=[_field(field, "期望形如 14:00")],
+                )
+            hour, minute = text.split(":")
+            setattr(self, attr, f"{int(hour):02d}:{int(minute):02d}")
+        return self
 
     @model_validator(mode="after")
     def _check_condition(self) -> GenerateRequest:
@@ -151,6 +220,10 @@ class OutputDay(BaseModel):
         default=None, description="天气码：CLEAR/CLOUDY/OVERCAST/RAIN/STORM/WIND/HEAT"
     )
     weather_text: str | None = Field(default=None, description="展示文本，如「晴 2–9℃」")
+    # 用户抱怨过「一天排得太短」：把当天的实际游览时长与整体跨度算出来给他看，
+    # 比只说「已按上限校验通过」直观。单位分钟（不含通勤的纯游览时长 / 含通勤的跨度）。
+    play_minutes: int = Field(default=0, description="当天活动时长合计（分钟，不含通勤）")
+    span_minutes: int = Field(default=0, description="当天从第一个活动到最后一个活动的跨度")
 
 
 class ConflictOut(BaseModel):
@@ -211,6 +284,9 @@ class ItineraryOut(BaseModel):
     reasons: list[dict[str, str]]
     conflicts: list[ConflictOut]
     days: list[OutputDay]
+    # 首日到达 / 末日离开时间；None 表示按标准整天排（兼容旧行程）。
+    arrival_time: str | None = None
+    departure_time: str | None = None
     # Issue #7 新增，全部带默认值以兼容旧的构造点与既有测试。
     budget_summary: BudgetSummaryOut | None = None
     budget_suggestions: list[str] = Field(default_factory=list)
@@ -247,6 +323,22 @@ class AdjustActivityIn(BaseModel):
     locked: bool = Field(default=False, description="是否锁定（锁定后重排保持原位）")
 
 
+class AdjustAddIn(BaseModel):
+    """调整页上「自己加一个景点」。
+
+    和「替换」的区别：替换是把当天某个活动换成同城另一个点，
+    新增是往这一天里插一个原来没有的点（用户「除了你列的，我还想去别的地方」）。
+    同城候选以外的东西不收，避免把别的城市的点塞进行程。
+    """
+
+    model_config = _camel()
+
+    poi_id: int = Field(description="要加入的景点 id，必须属于该行程所在城市")
+    position: int | None = Field(
+        default=None, ge=0, description="插到当天的第几个位置；不传表示追加到末尾"
+    )
+
+
 class AdjustDayIn(BaseModel):
     """一天的新顺序：`activities` 的数组顺序即调整后的游览顺序。"""
 
@@ -254,6 +346,9 @@ class AdjustDayIn(BaseModel):
 
     day_index: int = Field(ge=0, description="第几天，从 0 开始")
     activities: list[AdjustActivityIn] = Field(default_factory=list)
+    additions: list[AdjustAddIn] = Field(
+        default_factory=list, description="这一天新加的景点（原先不在行程里）"
+    )
 
 
 class AdjustRequest(BaseModel):

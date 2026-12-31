@@ -26,6 +26,7 @@ from app.engine.packer import (
     Packer,
     PlanResult,
 )
+from app.engine.party import is_family
 from app.engine.scorer import (
     Scorer,
     TouristProfile,
@@ -152,6 +153,16 @@ class PlanRequest:
     travel_minutes: Mapping[tuple[int, int], int] | None = None
     # 由编排层传入；人数/预算会影响每天的节奏（多人或预算紧时少排一个点）。
     party_size: int | None = None
+    # 每天玩多久（分钟上限）与最多几个活动，由用户选的强度决定。
+    daily_limit_minutes: int | None = None
+    pace_max_activities: int | None = None
+    # 每个景点停留多少分钟，同样由强度决定。
+    visit_minutes: int | None = None
+    # 是否允许同一景点在不同天重复出现。
+    allow_repeat: bool = False
+    # 首日到达 / 末日离开时间（"HH:MM"），None 表示按标准整天排。
+    arrival_time: str | None = None
+    departure_time: str | None = None
 
 
 class StrategyEngine:
@@ -189,7 +200,10 @@ class StrategyEngine:
             weights = (
                 self.base_weights if pert is None else self.base_weights.perturbed(pert[0], pert[1])
             )
-            if "亲子" in request.tourist.preference_tags:
+            # 亲子团型的判断只认团型（`FAMILY` / 「亲子」），不认偏好标签：
+            # 标签里的「亲子」只是「这个点适合带娃」，把它当团型会让勾了科技馆
+            # 的普通游客被静默降档，同时也会和 packer 的团型判断吵起来。
+            if is_family(request.tourist.party_type):
                 # 亲子出行不是简单加一个标签：降低每天强度，并把偏好权重抬高，
                 # 让博物馆/亲子乐园等命中点更稳地进入方案。
                 weights = weights.perturbed("pref", 0.15)
@@ -198,8 +212,8 @@ class StrategyEngine:
             if request.tourist.preference_tags:
                 tags = "、".join(sorted(request.tourist.preference_tags))
                 reasons.append(f"已优先匹配偏好标签：{tags}")
-            if "亲子" in request.tourist.preference_tags:
-                reasons.append("亲子出行：每天最多 2 个活动，优先亲子标签点并留出休息时间")
+            if is_family(request.tourist.party_type):
+                reasons.append("亲子团型：每天最多 2 个活动，优先亲子标签点并留出休息时间")
             plan = PlanResult(
                 days=plan.days,
                 reasons=(f"【{label}】", *reasons),
@@ -220,7 +234,22 @@ class StrategyEngine:
         must_visit: Sequence[int],
     ) -> PlanResult:
         packer = Packer(Scorer(weights))
+        visit_minutes = request.visit_minutes
+        if visit_minutes:
+            packer.visit_minutes = visit_minutes
         ordered = _prefer_must(candidates, must_visit)
+        # 强度与重复策略按「调用方给就用，没给就沿用旧默认」处理：
+        # 测试替身与旧调用方不会因为新增字段而报 TypeError。
+        extra: dict[str, object] = {"must_poi_ids": frozenset(must_visit)}
+        if request.daily_limit_minutes is not None:
+            extra["daily_limit_minutes"] = request.daily_limit_minutes
+        if request.pace_max_activities is not None:
+            extra["pace_max_activities"] = request.pace_max_activities
+        extra["allow_repeat"] = bool(getattr(request, "allow_repeat", False))
+        for window_key in ("arrival_time", "departure_time"):
+            window_value = getattr(request, window_key, None)
+            if window_value:
+                extra[window_key] = window_value
         return packer.plan(
             start_date=request.start_date,
             days=request.days,
@@ -229,7 +258,7 @@ class StrategyEngine:
             weather_by_day=request.weather_by_day,
             travel_minutes=request.travel_minutes,
             party_size=request.party_size,
-            must_poi_ids=frozenset(must_visit),
+            **extra,  # type: ignore[arg-type]
         )
 
     def _dedupe(

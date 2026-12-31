@@ -24,7 +24,7 @@ from datetime import date, timedelta
 from itertools import pairwise
 
 from app.engine.budget import BudgetCalculator, BudgetLine
-from app.engine.packer import DAILY_LIMIT_MINUTES
+from app.engine.packer import DAILY_LIMIT_MINUTES, PACE_LIMIT_MINUTES
 from app.engine.protocols import Conflict, PlanContext, PlanDraft
 from app.engine.scorer import is_outdoor, is_weather_hostile
 from app.engine.selector import Poi
@@ -92,6 +92,11 @@ class FeasibilityChecker:
             must_visit={
                 poi.id: poi.name for poi in context.pois if poi.id in set(requirement.must_visit)
             },
+            # 用户选「密集」时上限是 13 小时：校验器必须跟排程用同一条线，
+            # 否则引擎排出来的方案会被校验器按 10 小时判死（表现为「无法生成方案」）。
+            daily_limit_minutes=PACE_LIMIT_MINUTES.get(
+                getattr(requirement, "pace", "STANDARD"), DAILY_LIMIT_MINUTES
+            ),
         )
 
     # ------------------------------------------------------------------

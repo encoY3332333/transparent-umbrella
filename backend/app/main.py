@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
@@ -56,6 +57,8 @@ def ensure_schema(settings: Settings) -> None:
 # 不涉及数据搬迁；正式环境仍应走 alembic。
 _DEMO_COLUMNS: tuple[tuple[str, str, str], ...] = (
     ("itinerary", "must_visit_json", "TEXT NOT NULL DEFAULT '[]'"),
+    ("itinerary", "arrival_time", "VARCHAR(5)"),
+    ("itinerary", "departure_time", "VARCHAR(5)"),
 )
 
 
@@ -93,6 +96,29 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger.info("%s 已关闭", settings.app_name)
 
 
+def _install_asset_url(templates: Jinja2Templates, static_dir: Path) -> None:
+    """给自研静态资源加 ?v=<mtime>，避免部署覆盖后浏览器还在跑旧 JS/CSS。
+
+    实测教训：改完 explore.js 覆盖部署、服务端页面已更新，但用户浏览器仍用缓存里
+    的旧脚本，「按钮在、点了却什么都没带回」会一直复现。按文件修改时间打戳，
+    每次覆盖部署都会换 URL，缓存自然失效（进程内缓存，重启即重算）。
+    """
+
+    stamps: dict[str, int] = {}
+
+    def asset_url(path: str) -> str:
+        key = path.lstrip("/")
+        if key not in stamps:
+            try:
+                stamps[key] = int((static_dir / key).stat().st_mtime)
+            except OSError:
+                stamps[key] = 0
+        version = f"?v={stamps[key]}" if stamps[key] else ""
+        return f"/static/{key}{version}"
+
+    templates.env.globals["asset_url"] = asset_url
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     """应用工厂。测试里传入自定义 Settings，不必依赖真实 .env。"""
     settings = settings or get_settings()
@@ -108,6 +134,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # 模板与配置挂在 app.state 上：页面路由通过 request.app.state 取，便于测试替换
     app.state.settings = settings
     app.state.templates = Jinja2Templates(directory=str(settings.templates_dir))
+    _install_asset_url(app.state.templates, settings.static_dir)
 
     app.add_middleware(TraceIdMiddleware)
     app.mount("/static", StaticFiles(directory=str(settings.static_dir)), name="static")

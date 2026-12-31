@@ -85,6 +85,22 @@ def save_itinerary(
     return ApiResponse.ok(_to_out(_get_itinerary(session, itinerary_id), []))
 
 
+@router.delete(
+    "/itineraries/{itinerary_id}",
+    response_model=ApiResponse[dict[str, int]],
+    summary="从我的行程里删除一套行程",
+)
+def delete_itinerary(
+    itinerary_id: int,
+    tourist: CurrentTouristDep,
+    session: DbDep,
+) -> ApiResponse[dict[str, int]]:
+    """删除自己保存过的行程；未保存的行程（tourist_id 为空）不允许从这里删。"""
+    itinerary = _get_itinerary(session, itinerary_id)
+    ShareService(get_settings()).delete(session, itinerary, tourist)
+    return ApiResponse.ok({"deleted": itinerary_id})
+
+
 @router.post(
     "/itineraries/{itinerary_id}/share",
     response_model=ApiResponse[ShareLinkOut],

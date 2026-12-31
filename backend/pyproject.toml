@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "smart-trip"
-version = "0.1.0"
+version = "0.3.3"
 description = "智能旅游规划系统（SmartTrip）——FastAPI + Jinja2 单体应用"
 requires-python = ">=3.11"
 license = { text = "MIT" }

@@ -33,6 +33,12 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any, Protocol
 
+from app.engine.packer import (
+    DEFAULT_PACE,
+    PACE_LIMIT_MINUTES,
+    PACE_MAX_ACTIVITIES,
+    PACE_VISIT_MINUTES,
+)
 from app.engine.protocols import (
     ActivityDraft,
     Candidate,
@@ -221,6 +227,7 @@ class _TouristFallback:
 
     preference_tags: frozenset[str] = frozenset()
     budget: float = 1000.0
+    party_type: str | None = None
 
 
 @dataclass(frozen=True)
@@ -233,6 +240,10 @@ class _PlanRequestFallback:
     weather_by_day: Mapping[date | None, str]
     travel_minutes: Mapping[tuple[int, int], int] | None = None
     party_size: int | None = None
+    daily_limit_minutes: int | None = None
+    pace_max_activities: int | None = None
+    visit_minutes: int | None = None
+    allow_repeat: bool = False
 
 
 def _build_request(requirement: Requirement, context: PlanContext) -> Any:
@@ -266,6 +277,7 @@ def _build_request(requirement: Requirement, context: PlanContext) -> Any:
             # `#6` 用总预算把门票价格归一化到 [0,1]；传人均会把省钱方案算偏，
             # 所以这里传总预算，与 SRS「总预算」口径一致。
             budget=requirement.budget,
+            party_type=getattr(requirement, "party_type", None),
         ),
         weather_by_day=context.weather_by_day,
         # 空 dict 与 None 在 `#6` 里等价（都当「没有路网数据」），
@@ -273,6 +285,15 @@ def _build_request(requirement: Requirement, context: PlanContext) -> Any:
         travel_minutes=context.travel_matrix or None,
         # 人数决定每天节奏；`None` 保留旧调用方的行为（测试替身不强制传）。
         party_size=requirement.party_size,
+        # 用户选的强度：LIGHT / STANDARD / INTENSE，映射成单日分钟上限与活动数上限。
+        daily_limit_minutes=PACE_LIMIT_MINUTES.get(getattr(requirement, "pace", DEFAULT_PACE)),
+        pace_max_activities=PACE_MAX_ACTIVITIES.get(getattr(requirement, "pace", DEFAULT_PACE)),
+        visit_minutes=PACE_VISIT_MINUTES.get(getattr(requirement, "pace", DEFAULT_PACE)),
+        allow_repeat=bool(getattr(requirement, "allow_repeat", False)),
+        # 首日到达 / 末日离开：用户 14:00 才落地、12:00 就走，不能再按 09:00
+        # 排满一整天（现场反馈）。
+        arrival_time=getattr(requirement, "arrival_time", None),
+        departure_time=getattr(requirement, "departure_time", None),
     )
 
 

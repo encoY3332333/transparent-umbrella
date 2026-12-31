@@ -88,9 +88,14 @@ def _requirement(payload: GenerateRequest, pois: Sequence[Poi], session: Session
         budget=payload.budget,
         party_size=payload.party_size,
         preference_tags=tuple(payload.preference_tags),
+        party_type=payload.party_type,
         must_visit=tuple(must_visit),
         avoid_poi=tuple(avoid_poi),
         variant_count=payload.variant_count,
+        pace=payload.pace,
+        allow_repeat=payload.allow_repeat,
+        arrival_time=payload.arrival_time,
+        departure_time=payload.departure_time,
     )
 
 
@@ -249,6 +254,13 @@ def _to_out(itinerary: Itinerary, conflicts: list[Conflict]) -> ItineraryOut:
             free_slot=not day.activities,
             weather=weather_codes.get(day.day_index),
             weather_text=weather_texts.get(day.day_index),
+            play_minutes=sum(max(0, act.end_minute - act.start_minute) for act in day.activities),
+            span_minutes=(
+                max(act.end_minute for act in day.activities)
+                - min(act.start_minute for act in day.activities)
+                if day.activities
+                else 0
+            ),
         )
         for day in itinerary.day_plans
     ]
@@ -278,6 +290,8 @@ def _to_out(itinerary: Itinerary, conflicts: list[Conflict]) -> ItineraryOut:
             for c in conflicts
         ],
         days=days,
+        arrival_time=itinerary.arrival_time,
+        departure_time=itinerary.departure_time,
         budget_summary=budget_view[0],
         budget_suggestions=list(budget_view[1]),
         reduction_steps=budget_view[2],

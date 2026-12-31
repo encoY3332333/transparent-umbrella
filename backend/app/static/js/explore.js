@@ -35,6 +35,23 @@
 
   const picked = new Set();
   const markers = new Map();
+
+  // 地图选点 → 规划条件页的桥：勾了几个景点就带过去预填「必去」，
+  // 用户不用再手抄一遍编号；没勾任何点时退回默认条件页（只带城市）。
+  // 必须放在 picked 之后注册：早期版本放在声明前，回调里取 picked 会撞 TDZ，
+  // 表现是「按钮在，但点了什么都没带回」。
+  const toConditions = document.getElementById("to-conditions");
+  if (toConditions) {
+    toConditions.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      let href = "/conditions/new?dest=" + encodeURIComponent(city);
+      if (picked.size) {
+        href += "&must=" + Array.from(picked).join(",");
+      }
+      window.location.href = href;
+    });
+  }
+
   let currentFilter = "all";
   let currentKeyword = "";
   let currentDetailId = null;
@@ -337,6 +354,10 @@
       preferenceTags: tags,
       mustVisit: Array.from(picked),
       variantCount: 2,
+      pace: (document.getElementById("pace") || {}).value || "STANDARD",
+      allowRepeat: Boolean(
+        document.getElementById("allow-repeat") && document.getElementById("allow-repeat").checked
+      ),
     };
 
     generateBtn.disabled = true;

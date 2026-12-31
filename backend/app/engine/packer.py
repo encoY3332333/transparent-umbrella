@@ -21,6 +21,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date, time, timedelta
 
 from app.engine import geo
+from app.engine.party import is_family
 from app.engine.scorer import (
     OUTDOOR_CATEGORIES,
     Scorer,
@@ -44,8 +45,50 @@ DAILY_LIMIT_MINUTES = 10 * 60
 CONTINUOUS_WALK_LIMIT = 90
 REST_MINUTES = 15
 
+# 每天玩多久由用户选：轻度（白天半天）/ 标准（到晚饭后）/ 密集（早到晚）。
+# 上限算的是「当天从第一个点到最后一个点」的跨度，含午餐、晚饭与通勤。
+# 关键教训：上限给到 19:00 时，博物馆 17:00–17:30 就关门，后半段只能空着——
+# 用户选了「10 小时」实际只排到 4.5 小时，观感就是「选什么都没用」。
+# 所以标准档放宽到 21:00，让晚饭后再补一个 20:00 后才关门的街区/公园。
+PACE_LIMIT_MINUTES = {
+    "LIGHT": 8 * 60,
+    "STANDARD": 12 * 60,
+    "INTENSE": 810,
+}
+PACE_MAX_ACTIVITIES = {
+    "LIGHT": 3,
+    "STANDARD": 5,
+    "INTENSE": 6,
+}
+# 每个景点停多久。轻松档看得细一点，密集档走马观花——
+# 不缩短单点时长，博物馆都 17:00 关门，密集档排不出跟标准档的差别。
+PACE_VISIT_MINUTES = {
+    "LIGHT": 90,
+    "STANDARD": 90,
+    "INTENSE": 70,
+}
+DEFAULT_PACE = "STANDARD"
+# 允许重复时，第二次及以后再去同一个点的评分折扣：
+# 不打折会让「全城评分最高的那个点」霸占每一天。
+REPEAT_DECAY = 0.72
+
 # BR-07
 MUST_VISIT_BONUS = 10.0
+# 必去项之间也要分先后，但只在「必去数 > 这趟能排的点位数」时启用。
+# 现状是所有必去一律 +10，等于先到先得：最后被挤掉的往往是门票最高、
+# 白天限时、一去大半天的那个——恰好是用户专程想去的目的地（例如武功山
+# 风景名胜区），留下来的却是顺路的免费公园和夜里还能进的温泉。
+# 用户看到「都到山脚泡温泉了，山却被放弃」，结论就是「规划得不合理」。
+MUST_TIER_PAID = 4.0
+MUST_TIER_DAYTIME = 3.0
+# 地理分团后的「本团」加成：够大才压得住就近串联，又不能盖过必去本身的加成。
+DAY_CLUSTER_BONUS = 6.0
+# 空档惩罚：把候选顺延太久（错峰/开门晚）会让上午整段空掉，等于白占一个位置。
+IDLE_PENALTY_PER_30MIN = 2.0
+IDLE_PENALTY_CAP = 8.0
+# 选片区中心时的去重半径：比「一天片区半径（15km）」小，否则市区和邻县
+# 会被并成一个团，一天装 10 个点、别的天全空。
+SEED_MIN_APART_KM = 8.0
 LONG_TRANSFER_MINUTES = 60
 
 # 地理片区约束（Issue #86）。原来的实现里所有点都按 30 分钟通勤算，
@@ -62,11 +105,16 @@ GEO_PENALTY_CAP = 0.30
 CROWD_BUSY_THRESHOLD = 80
 CROWD_BUSY_WINDOW_START = time(10, 0)
 CROWD_BUSY_WINDOW_END = time(15, 0)
+# 只有在这个时刻之前入园才值得错峰；之后入园已过高峰，别整段后移。
+CROWD_SHIFT_CUTOFF = 12 * 60
 
 # 参观一个 POI 的默认时长。真实版本应按 POI 热度/面积分档，
 # 课程阶段用 90 分钟统一，注释清楚即可，不要假装有数据支撑。
 DEFAULT_VISIT_MINUTES = 90
 MIN_ACTIVITIES_PER_DAY = 2
+# 夜场补位：17:00 后博物馆基本都关门，但街区/公园开到 21:00–22:00。
+# 当天还有空窗时优先补这类点，否则「每天 10 小时」的窗口后半段全是空白。
+EVENING_CLOSE_MINUTE = 20 * 60
 
 
 class PackError(Exception):
@@ -149,6 +197,23 @@ def _in_busy_window(start: int, end: int) -> bool:
     return _overlaps(start, end, CROWD_BUSY_WINDOW_START, CROWD_BUSY_WINDOW_END)
 
 
+def _must_priority(poi: Poi) -> float:
+    """容量不够时给必去项排序：越难替代的点越先占位。
+
+    - 要买票（price > 0）= 专程前往的目的地，顺路逛到的不收费公园不算；
+    - 18:00 前关门 = 只能排白天，窗口最窄；一旦上午被别的点占掉就补不回来，
+      而 23:00 才关门的温泉/夜市永远还有晚上这次机会。
+
+    两个信号都取自 POI 自身数据，不需要额外维护「景点等级」字段。
+    """
+    bonus = MUST_VISIT_BONUS
+    if poi.price and poi.price > 0:
+        bonus += MUST_TIER_PAID
+    if _minutes(_parse_time(poi.close_time)) <= 18 * 60:
+        bonus += MUST_TIER_DAYTIME
+    return bonus
+
+
 def weather_for(weather_by_day: Mapping[date | None, str], day: date) -> str | None:
     """取某天天气：先精确匹配，再退到 `None` 键的默认值。
 
@@ -206,6 +271,11 @@ class Packer:
         day_start: time = time(9, 0),
         party_size: int | None = None,
         must_poi_ids: frozenset[int] = frozenset(),
+        daily_limit_minutes: int = DAILY_LIMIT_MINUTES,
+        pace_max_activities: int | None = None,
+        allow_repeat: bool = False,
+        arrival_time: str | None = None,
+        departure_time: str | None = None,
     ) -> PlanResult:
         """生成一套方案。
 
@@ -214,6 +284,10 @@ class Packer:
         的恶劣天气才按 BR-08 禁排户外。
         `party_size` 会按人数和人均预算调整每日排点节奏（多人/预算紧时每天 2 个点），
         避免把“便宜”直接等同于“塞满”。
+
+        `arrival_time` / `departure_time` 是「首日几点到、末日几点走」：
+        原来四天行程一律 09:00 开始、按整天排，用户 14:00 才落地就被排了
+        上午两个点，最后一天 12:00 的高铁也照样排到下午。
         """
         if days < 1:
             raise ValueError("days 必须 >= 1")
@@ -221,37 +295,86 @@ class Packer:
         matrix = travel_minutes or {}
         remaining = list(candidates)
         day_plans: list[DayPlan] = []
-        max_activities: int | None = None
-        family_mode = "亲子" in tourist.preference_tags
-        if party_size is not None:
-            per_person_day = tourist.budget / max(1, party_size) / max(1, days)
-            # 多人出行需要集合/排队缓冲；预算紧张时也要留出自由活动与省钱空间；
-            # 亲子游按“每天最多 2 个点”控制强度，避免从早到晚赶路。
-            if family_mode or party_size >= 3 or per_person_day < 400:
-                max_activities = 2
+        max_activities: int | None = pace_max_activities
+        # 亲子团型只看**用户显式选的团型**。景点标签里的「亲子」只说明这个点
+        # 适合带娃去，不代表这一家人带娃——曾经拿标签推断团型，导致用户在地图
+        # 上勾了几个科技馆/博物馆，就被自动降成「每天 2 个点」，他选的
+        # 「每天 10 小时」形同虚设。
+        # 团型判定统一走 `party.is_family()`：条件页传的是 `FAMILY`，老代码里
+        # 写的是「亲子」，这里再写死一个字符串就又是「选了家庭却没降档」。
+        family_mode = is_family(tourist.party_type)
+        # 人多/预算紧不再直接砍掉活动数量：用户选了几小时，就该按几小时排。
+        # 亲子团型是唯一例外——带小孩硬塞满一天是真难受，最多降到「轻松」档。
+        if family_mode and (max_activities is None or max_activities > 2):
+            max_activities = 2
+        per_day_cap = max_activities or PACE_MAX_ACTIVITIES[DEFAULT_PACE]
+        # 勾的必去点比「天数 × 每天上限」还多时，光按评分一天一天抢位置，最后
+        # 被挤掉的往往是最远但也最想去的那个景区——而顺路的温泉被塞进别的片区
+        # 当夜场补位。改成先按地理把必去点分成「一天一团」，再让每天优先排自己
+        # 那一团，最后被裁掉的是同片区里排在后面的点，不是隔壁片区的主景区。
+        must_by_day = self._cluster_must(candidates, days, must_poi_ids, per_day_cap)
+        # 允许重复时，已经去过的点仍然留在池子里；
+        # 但要记住它们，后面几天再排时按 `REPEAT_DECAY` 降权。
+        visited: set[int] = set()
 
+        # 额度承接：某天既排不满（天气禁排、片区里点太少）又没有更好选择时，
+        # 把没用掉的额度留给后面的天，而不是让「后两天时间这么空，却还有一堆
+        # 没排进去」。上限只多给 2 个，别把轻松档直接排成密集档。
+        # 亲子团型例外：带娃的日子本来就该留白，前面空出来的额度一旦承接过去，
+        # 「每天最多 2 个」就会被加成 3–4 个，等于没降档（演示版实测 4 天里
+        # 有 1 天排了 3 个）。
+        carry = 0
         for offset in range(days):
             current_day = start_date + timedelta(days=offset)
             weather = weather_for(weather_by_day, current_day)
+            # 首日几点到、末日几点走：不填就按标准 09:00 起、按强度时长收。
+            start_today = day_start
+            limit_today = daily_limit_minutes
+            if offset == 0 and arrival_time:
+                start_today = max(start_today, _parse_time(arrival_time))
+            if offset == days - 1 and departure_time:
+                limit_today = min(
+                    limit_today,
+                    _minutes(_parse_time(departure_time)) - _minutes(start_today),
+                )
             plan = self._plan_one_day(
                 day=current_day,
                 candidates=remaining,
                 tourist=tourist,
                 weather=weather,
                 matrix=matrix,
-                day_start=day_start,
-                max_activities=max_activities,
+                day_start=start_today,
+                max_activities=(None if max_activities is None else max_activities + carry),
                 must_poi_ids=must_poi_ids,
+                preferred_ids=must_by_day[offset] if must_by_day else frozenset(),
+                clustered=bool(must_by_day),
                 # 只有最后一天才允许为「不空天」放宽片区：
                 # 前面几天放宽会把远点硬塞进来，而它本可以留给后面的天。
                 relax_allowed=offset == days - 1,
+                day_limit_minutes=limit_today,
+                repeat_ids=frozenset(visited),
             )
             day_plans.append(plan)
-            # 已排入的 POI 从池子里移除，避免同一次行程内重复安排
+            if max_activities is not None:
+                if family_mode:
+                    carry = 0
+                else:
+                    carry = max(-2, min(2, carry + max_activities - plan.activity_count))
             used = {a.poi_id for a in plan.activities}
-            remaining = [c for c in remaining if c.poi.id not in used]
+            if allow_repeat:
+                # 用户明确选了「可以再去同一个地方」：池子不动，只记录去过
+                visited |= used
+            else:
+                # 默认仍是一次行程内不重复
+                remaining = [c for c in remaining if c.poi.id not in used]
 
-        reasons = build_reasons(day_plans, weather_by_day, self.scorer.weights)
+        reasons = build_reasons(
+            day_plans,
+            weather_by_day,
+            self.scorer.weights,
+            day_limit_minutes=daily_limit_minutes,
+            allow_repeat=allow_repeat,
+        )
         poi_ids = frozenset(a.poi_id for d in day_plans for a in d.activities)
         return PlanResult(
             days=tuple(day_plans),
@@ -259,6 +382,79 @@ class Packer:
             weights=self.scorer.weights,
             poi_ids=poi_ids,
         )
+
+    # ------------------------------------------------------------ 地理分团
+    def _cluster_must(
+        self,
+        candidates: Sequence[Candidate],
+        days: int,
+        must_poi_ids: frozenset[int],
+        per_day_cap: int,
+    ) -> list[frozenset[int]] | None:
+        """必去点装不下时，按地理把它们分成「一天一团」。
+
+        只解决一个具体毛病：4 天、每天 3 个点，用户勾了 15 个，结果最远的
+        武功山被评分淘汰，而同属武功山片区的温泉被当成夜场补位塞进莲花县那天。
+        办法是按密度挑出 `days` 个片区中心，再按最近原则把必去点
+        归团，让每一天优先排自己团里的点——同片区的自然成组，跨片区的插不进来。
+
+        返回 `None` 表示不需要分团（勾的点排得下、或坐标不足以分团），
+        此时完全走原来的单池逻辑。
+        """
+        if len(must_poi_ids) <= days * per_day_cap:
+            return None
+        located = [c.poi for c in candidates if c.poi.id in must_poi_ids and geo.has_coords(c.poi)]
+        if len(located) < days:
+            return None
+
+        def _d(p: Poi, q: Poi) -> float:
+            return geo.pair_km(p, q) or 0.0
+
+        # 种子怎么挑决定成败：只按「离质心最远」挑，市区 6 个点挤成一团却
+        # 一个种子都拿不到，那一整片就被判出局；而按「半径内还有几个没归属
+        # 的点」挑，最密集的市区先占一个种子，郊区的景区再各占一个。
+        seeds: list[Poi] = []
+        pool = list(located)
+        while len(seeds) < days and pool:
+            seed = max(
+                pool,
+                key=lambda q: (
+                    sum(1 for r in pool if _d(q, r) <= DAY_RADIUS_KM),
+                    -q.id,
+                ),
+            )
+            seeds.append(seed)
+            pool = [q for q in pool if _d(q, seed) > SEED_MIN_APART_KM]
+        buckets: list[set[int]] = [set() for _ in seeds]
+        for poi in located:
+            near = min(range(len(seeds)), key=lambda i: (_d(poi, seeds[i]), i))
+            buckets[near].add(poi.id)
+        return self._allocate_days(buckets, days, per_day_cap)
+
+    @staticmethod
+    def _allocate_days(
+        buckets: Sequence[set[int]], days: int, per_day_cap: int
+    ) -> list[frozenset[int]]:
+        """把片区团摊到 `days` 天上：点数多的团占多天。
+
+        原来一片区只配一天，城里 7 个点也挤在一天（装 3 个、丢 4 个），
+        而 100 公里外的龙南只有 1 个点却独占一天——两头都浪费。改成按
+        「点数 ÷ 每天上限」向上取整分天数，团不够分的时候宁可让远处的
+        小团降级成普通候选，也不让它空占一天。
+        """
+        slots: list[frozenset[int]] = [frozenset() for _ in range(days)]
+        groups = [b for b in buckets if b]
+        # 点数多的团先挑天；同样多时按 POI id 稳定排序，保证结果可复现。
+        groups.sort(key=lambda b: (-len(b), min(b)))
+        left = days
+        for index, bucket in enumerate(groups):
+            groups_left = len(groups) - index
+            need = max(1, -(-len(bucket) // max(1, per_day_cap)))
+            alloc = max(0, min(need, left - (groups_left - 1)))
+            for day_index in [d for d in range(days) if not slots[d]][:alloc]:
+                slots[day_index] = frozenset(bucket)
+            left -= alloc
+        return slots
 
     # ------------------------------------------------------------ 单日
     def _plan_one_day(
@@ -273,10 +469,14 @@ class Packer:
         max_activities: int | None = None,
         must_poi_ids: frozenset[int] = frozenset(),
         relax_allowed: bool = True,
+        day_limit_minutes: int = DAILY_LIMIT_MINUTES,
+        repeat_ids: frozenset[int] = frozenset(),
+        preferred_ids: frozenset[int] = frozenset(),
+        clustered: bool = False,
     ) -> DayPlan:
         plan = DayPlan(day=day)
         cursor = _minutes(day_start)
-        day_limit = _minutes(day_start) + DAILY_LIMIT_MINUTES
+        day_limit = _minutes(day_start) + day_limit_minutes
         prev: Poi | None = None
         walking_since_rest = 0
         pool = list(candidates)
@@ -284,6 +484,7 @@ class Packer:
         day_pois: list[Poi] = []
         # 0 = 严格片区半径；1 = 放宽（当天不足 2 个活动）；2 = 不限片区（保底不空天）。
         relax = 0
+        evening_used = False
 
         while cursor < day_limit and (
             max_activities is None or len(plan.activities) < max_activities
@@ -316,12 +517,27 @@ class Packer:
                     travel_minutes=slot.travel,
                 )
                 total = breakdown.total
-                if cand.poi.id in must_poi_ids:
-                    # 必去项是用户硬要求：同一天里只要装得下就先装它，
-                    # 不然「均衡线」会为了少跑几公里把它挤掉。
+                # 必去项是用户硬要求：同一天里只要装得下就先装它，
+                # 不然「均衡线」会为了少跑几公里把它挤掉。分过团以后，别的天
+                # 的团不再加这份加成，否则又会出现「莲花那天顺路去武功山泡温泉」
+                # 这种跨区拼盘；本团的点还额外优先，保证同片区成组。
+                if cand.poi.id in must_poi_ids and not (
+                    clustered and cand.poi.id not in preferred_ids
+                ):
                     total += MUST_VISIT_BONUS
+                    if clustered:
+                        total += DAY_CLUSTER_BONUS + (_must_priority(cand.poi) - MUST_VISIT_BONUS)
                 # 就近串联：同一天里离已排点越远，排序越靠后。
                 total -= self._geo_penalty(cand.poi, day_pois)
+                # 顺延出来的空档同样要扣分：错峰把 09:00 的点推到 15:00，
+                # 上午就没了；等它 15:00 结束，这一天也只剩一个点。
+                idle = slot.arrive - (cursor + slot.travel)
+                if idle > 30:
+                    total -= min(IDLE_PENALTY_CAP, (idle - 30) / 30 * IDLE_PENALTY_PER_30MIN)
+                if cand.poi.id in repeat_ids:
+                    # 允许重复时，把「已经去过」的点降权：还能排进来，
+                    # 但不会因为分高就把每一天都占满。
+                    total *= REPEAT_DECAY
                 if best is None or total > best.score:
                     best = replace(slot, score=total)
 
@@ -331,6 +547,26 @@ class Packer:
                     # 宁可多跑几公里，也不要让整趟行程少一天。
                     relax += 1
                     continue
+                if (
+                    not evening_used
+                    and len(plan.activities) >= MIN_ACTIVITIES_PER_DAY
+                    and day_limit - cursor >= self.visit_minutes
+                ):
+                    # 白天能看的都看完了、窗口后半段还空着：补 20:00 后仍开着的点
+                    # （街区/公园/夜市），片区放宽到 40 公里。补位可以连续做，
+                    # 直到 cap 或当天时间用完——「密集」档靠这一段才排得满。
+                    evening_pool = [
+                        c
+                        for c in pool
+                        if _minutes(_parse_time(c.poi.close_time)) >= EVENING_CLOSE_MINUTE
+                    ]
+                    # 只收窄一次：收窄后 pool 就是夜场池，后面的循环会自己往下排，
+                    # 再进这个分支只会原地打转（曾经在这里死循环）。
+                    relax = max(relax, 1)
+                    evening_used = True
+                    if evening_pool:
+                        pool = evening_pool
+                        continue
                 break
 
             # 推到开放时间 / 用餐结束 / 拥挤错峰之后，中间的空档算自由时间，
@@ -450,11 +686,13 @@ class Packer:
                 arrive = pushed_past_meal
                 continue
 
-            # BR-09：高拥挤度错峰。落在 10:00–15:00 就推到 15:00 之后
+            # BR-09：高拥挤度错峰，但只错「上午这一波」：13:00 以后入园本来
+            # 就过了高峰，再推到 15:00 只会白扔两小时，顺手把当天第三个点也扔了。
             if (
                 cand.crowd_index is not None
                 and cand.crowd_index >= CROWD_BUSY_THRESHOLD
                 and _in_busy_window(arrive, end)
+                and arrive < CROWD_SHIFT_CUTOFF
             ):
                 arrive = max(arrive, _minutes(CROWD_BUSY_WINDOW_END))
                 # 只有「因为拥挤度」才置位；开门晚、午休顺延都不算错峰
@@ -550,6 +788,9 @@ def build_reasons(
     day_plans: Iterable[DayPlan],
     weather_by_day: Mapping[date | None, str],
     weights: Weights,
+    *,
+    day_limit_minutes: int = DAILY_LIMIT_MINUTES,
+    allow_repeat: bool = False,
 ) -> tuple[str, ...]:
     """生成至少 3 条推荐理由，并附数据来源标注（Issue #6 任务清单第 6 条）。"""
     plans = list(day_plans)
@@ -608,10 +849,31 @@ def build_reasons(
             f"共安排 {total_activities} 个活动，日均 {total_activities / len(plans):.1f} 个"
         )
 
+    if allow_repeat:
+        repeats = _repeated_names(plans)
+        if repeats:
+            # 插到第二条：理由最多保留 6 条，追加到末尾会被截掉，
+            # 而「为什么同一个点出现两次」正是用户最想看到的解释。
+            reasons.insert(
+                min(1, len(reasons)),
+                f"按你的选择允许重复：{'、'.join(repeats[:3])} 在行程中出现了不止一次（依据：可重复偏好）",
+            )
     # 兜底：至少 3 条
     while len(reasons) < 3:
-        reasons.append("行程已按单日 10 小时上限与用餐时段约束校验通过（依据：BR-06）")
+        hours = day_limit_minutes / 60
+        limit_text = f"{hours:g} 小时" if hours != int(hours) else f"{int(hours)} 小时"
+        reasons.append(f"行程已按每天 {limit_text} 的游览上限与用餐时段约束校验通过（依据：BR-06）")
     return tuple(reasons[:6])
+
+
+def _repeated_names(plans: Sequence[DayPlan]) -> list[str]:
+    """找出在整个行程里出现超过一次的点，按出现次数降序。"""
+    counts: dict[str, int] = {}
+    for day in plans:
+        for act in day.activities:
+            counts[act.name] = counts.get(act.name, 0) + 1
+    names = [name for name, count in counts.items() if count > 1]
+    return sorted(names, key=lambda name: counts[name], reverse=True)
 
 
 __all__ = [

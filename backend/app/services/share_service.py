@@ -9,12 +9,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.errors import BusinessError, ErrorCode
 from app.core.security import sign_share_token, verify_share_token
+from app.models.feedback import ItineraryFeedback
 from app.models.itinerary import Itinerary
 from app.models.tourist import Tourist
 
@@ -81,3 +82,33 @@ class ShareService:
             itinerary.title = name
         session.commit()
         return itinerary
+
+    def delete(
+        self,
+        session: Session,
+        itinerary: Itinerary,
+        tourist: Tourist,
+    ) -> None:
+        """从「我的行程」里删除一套行程（收藏的对称操作）。
+
+        只删自己的东西：别人保存过的行程一律 403，不给出「这条存在但那不是你的」
+        以外的信息。行程下的每天、每个活动、以及历史反馈都随之删除——SQLite 默认
+        不打开 `PRAGMA foreign_keys`，光靠 `ondelete=CASCADE` 不保险，所以这里显式
+        按依赖顺序删，保证删完不在库里留下孤儿行。
+        """
+        if itinerary.tourist_id is None:
+            raise BusinessError(
+                ErrorCode.FORBIDDEN, message="这套行程还没有保存到「我的行程」，无法删除"
+            )
+        if itinerary.tourist_id != tourist.id:
+            raise BusinessError(ErrorCode.FORBIDDEN, message="无权删除他人的行程")
+
+        session.execute(
+            delete(ItineraryFeedback).where(ItineraryFeedback.itinerary_id == itinerary.id)
+        )
+        for day in list(itinerary.day_plans):
+            for activity in list(day.activities):
+                session.delete(activity)
+            session.delete(day)
+        session.delete(itinerary)
+        session.commit()

@@ -222,6 +222,8 @@ class PlanService:
             reasons_json=json.dumps(_reasons_payload(draft.reasons), ensure_ascii=False),
             degraded_json=json.dumps(list(ctx.degraded_sources), ensure_ascii=False),
             must_visit_json=json.dumps(sorted(requirement.must_visit), ensure_ascii=False),
+            arrival_time=requirement.arrival_time,
+            departure_time=requirement.departure_time,
         )
 
         for day_index in range(requirement.days):

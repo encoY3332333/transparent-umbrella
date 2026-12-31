@@ -4,10 +4,10 @@
 
 {% block head %}
 {# Leaflet 走本地 vendor，答辩现场断网也能打点；底图瓦片联网时才加载 #}
-<link rel="stylesheet" href="{{ url_for('static', path='vendor/leaflet/leaflet.css') }}">
-<script src="{{ url_for('static', path='vendor/leaflet/leaflet.js') }}" defer></script>
-<script src="{{ url_for('static', path='js/base-map.js') }}" defer></script>
-<script src="{{ url_for('static', path='js/explore.js') }}" defer></script>
+<link rel="stylesheet" href="{{ asset_url('vendor/leaflet/leaflet.css') }}">
+<script src="{{ asset_url('vendor/leaflet/leaflet.js') }}" defer></script>
+<script src="{{ asset_url('js/base-map.js') }}" defer></script>
+<script src="{{ asset_url('js/explore.js') }}" defer></script>
 {% endblock %}
 
 {% block content %}
@@ -48,6 +48,21 @@
   <label class="field">
     <span>人数</span>
     <input type="number" id="people" value="2" min="1" max="20">
+  </label>
+  <label class="field">
+    <span>每天玩多久</span>
+    <select id="pace">
+      <option value="LIGHT">轻松 · 景点里约 4.5 小时 / 最多 3 个点</option>
+      <option value="STANDARD" selected>标准 · 景点里约 7.5 小时 / 最多 5 个点</option>
+      <option value="INTENSE">密集 · 景点里约 7 小时 / 最多 6 个点</option>
+    </select>
+  </label>
+  <label class="field field-inline">
+    <span>景点重复</span>
+    <span class="inline-check">
+      <input type="checkbox" id="allow-repeat">
+      <span>允许同一景点在不同天重复</span>
+    </span>
   </label>
 </form>
 
@@ -101,6 +116,7 @@
   </div>
   <div class="row">
     <span class="muted" id="gen-status" role="status"></span>
+    <a class="btn btn-ghost" id="to-conditions" href="/conditions/new?dest={{ city }}">带去规划条件</a>
     <button type="button" class="btn" id="generate" disabled>用这些景点生成行程</button>
   </div>
 </div>

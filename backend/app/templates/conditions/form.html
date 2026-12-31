@@ -46,6 +46,13 @@
 </div>
 {% endif %}
 
+{% if picked_names %}
+<div class="notice notice-ok" role="status">
+  <strong>已从地图选点带入 {{ picked_names|length }} 个景点</strong>
+  <p>{{ picked_names|join('、') }}。这些景点已经填进下面的「必去景点」，可以直接提交，也可以在这里改。</p>
+</div>
+{% endif %}
+
 <form class="card form-card" method="post" action="/conditions/validate">
   <div class="form-grid">
     <label class="field">
@@ -77,6 +84,14 @@
              min="1" max="20" step="1" required>
     </label>
     <label class="field">
+      <span>每天玩多久</span>
+      <select name="pace">
+        {% for value, label in [('LIGHT', '轻松 · 景点里约 4.5 小时'), ('STANDARD', '标准 · 景点里约 7.5 小时'), ('INTENSE', '密集 · 景点里约 7 小时')] %}
+        <option value="{{ value }}" {% if form.get('pace') == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="field">
       <span>同行构成</span>
       <select name="partyType">
         {% for value, label in [('SOLO', '独自出行'), ('COUPLE', '情侣/伴侣'), ('FAMILY', '家庭'), ('FRIENDS', '朋友结伴')] %}
@@ -87,6 +102,7 @@
     <label class="field">
       <span>必去景点（名称或 ID，逗号分隔，可空）</span>
       <input name="mustVisit" value="{{ form.get('mustVisit', '') }}" placeholder="如：兵马俑、大雁塔">
+      <a class="muted field-link" id="to-explore" href="/explore?city={{ form.get('destCity', '') }}">不知道编号？去地图选点，勾完自动带回这里 →</a>
     </label>
     <label class="field">
       <span>必避景点（名称或 ID，逗号分隔，可空）</span>
@@ -110,7 +126,12 @@
 
   <div class="form-actions">
     <button class="btn" type="submit">校验条件</button>
-    <a class="btn btn-ghost" href="/itineraries/new">去生成行程</a>
+    {# 用 submit + formaction 而不是 <a href>：提交时浏览器会把整张表单
+       （城市/日期/预算/人数/偏好/必去/必避）拼成 query 带过去，
+       生成行程页据此预填，用户不用再抄一遍。 #}
+    <button class="btn btn-ghost" type="submit" formaction="/itineraries/new" formmethod="get">
+      去生成行程
+    </button>
     <a class="btn btn-ghost" href="/">返回首页</a>
     <span class="muted">城市坐标当前使用内置演示表，真实地图接口后续接入。</span>
   </div>

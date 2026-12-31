@@ -32,10 +32,21 @@ class Requirement:
     budget: float
     party_size: int
     preference_tags: tuple[str, ...] = ()
+    # 出行团型（用户在「规划条件」里选的，如「亲子」「情侣」）；None 表示没选。
+    party_type: str | None = None
     must_visit: tuple[int, ...] = ()
     avoid_poi: tuple[int, ...] = ()
     # 用户选择的方案数（1–3）；默认 3 兼容旧测试，HTTP 入口会显式传值。
     variant_count: int = 3
+    # 每天的强度：LIGHT 轻松 / STANDARD 标准 / INTENSE 密集。
+    # 默认 STANDARD 与旧行为一致（单日 10 小时上限）。
+    pace: str = "STANDARD"
+    # 是否允许同一景点在不同天重复安排。默认 False：一次行程里不重复。
+    allow_repeat: bool = False
+    # 首日最早几点开始、末日最晚几点结束（"HH:MM"）。None = 按标准 09:00 起、
+    # 按强度时长收。用户下午才到、末日中午就走，行程不该还从早上排满。
+    arrival_time: str | None = None
+    departure_time: str | None = None
 
 
 @dataclass(frozen=True)

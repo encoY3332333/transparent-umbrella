@@ -7,24 +7,31 @@ HTMX 的局部刷新也走 `/api/**` 或本模块的片段路由，前端不再�
 from __future__ import annotations
 
 import json
+import re
+from collections.abc import Sequence
 from datetime import date, timedelta
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 from sqlalchemy import select
 
 from app.api.itineraries import _load, _must_visit_ids, _to_out
 from app.core.config import get_settings
-from app.core.deps import DbDep, OptionalTouristDep
+from app.core.deps import CurrentTouristDep, DbDep, OptionalTouristDep
 from app.core.errors import BusinessError, ErrorCode
 from app.core.security import TokenError
+from app.engine import geo
+from app.engine.packer import is_outdoor, is_weather_hostile
+from app.engine.party import normalize_party_type
+from app.engine.selector import Poi
 from app.models.itinerary import Itinerary
 from app.schemas.condition import ConditionValidationOut, TravelConditionIn
 from app.schemas.feedback import ALLOWED_TAGS
-from app.schemas.itinerary import ItineraryOut, hhmm
+from app.schemas.itinerary import ItineraryOut, OutputDay, hhmm
 from app.services.condition_service import validate_condition
 from app.services.poi_catalog import category_label, poi_card
 from app.services.poi_repository import (
@@ -151,14 +158,26 @@ def _parse_number(raw: object, field: str, cast: type[float] | type[int]) -> flo
         raise ValueError(f"{field} 必须填写数字，当前值：{text or '（空）'}") from exc
 
 
-def _parse_poi_ids(raw: str, field: str) -> list[int]:
-    """把逗号分隔的 POI ID 转成整数列表；空字符串视为空列表。"""
-    if not raw.strip():
+def _parse_poi_refs(raw: str, field: str) -> list[int | str]:
+    """把「必去 / 必避」输入框拆成 id 与名称的混合列表。
+
+    用户记不住景点编号，只输一个景点名（如「西安钟楼」）是常态；旧实现把它当
+    数字解析，直接抛「必须是逗号分隔的数字」，等于逼人去查 id。现在数字按 id，
+    其余原样当名称交给 service 按城市景点池解析（与 `POST /api/itineraries/generate`
+    的 `mustVisit` / `avoidPOI` 契约一致）。中英文逗号、顿号、分号都当分隔符。
+    """
+    text = str(raw or "").strip()
+    if not text:
         return []
-    try:
-        return [int(part.strip()) for part in raw.split(",") if part.strip()]
-    except ValueError as exc:
-        raise ValueError(f"{field} 必须是逗号分隔的数字") from exc
+    refs: list[int | str] = []
+    for part in re.split(r"[,，、;；\n]+", text):
+        item = part.strip()
+        if not item:
+            continue
+        refs.append(int(item) if item.isdigit() else item)
+    if len(refs) > 20:
+        raise ValueError(f"{field} 最多填 20 个景点，当前 {len(refs)} 个")
+    return refs
 
 
 BUDGET_LABELS: dict[str, tuple[str, str]] = {
@@ -308,7 +327,7 @@ def _detail_context(session: Any, itinerary_id: int) -> dict[str, Any]:
 
 def _must_visit_context(
     session: Any, itinerary: Itinerary, out: ItineraryOut
-) -> tuple[list[dict[str, Any]], list[str]]:
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """用户点名的必去景点落到了哪一天，以及哪些没排进去。
 
     「勾了景点但结果看起来跟默认路线一样」是地图选点最容易被误解的地方：
@@ -325,7 +344,16 @@ def _must_visit_context(
             if activity.poi_id in must_ids and activity.poi_id not in placed:
                 placed[activity.poi_id] = (day.day_no, activity.start_time, activity.poi_name)
 
-    names = {poi.id: poi.name for poi in PoiRepository().read_pois(session, out.city)}
+    pois = {poi.id: poi for poi in PoiRepository().read_pois(session, out.city)}
+    placed_pois = [
+        pois[activity.poi_id]
+        for day in out.days
+        for activity in day.activities
+        if activity.poi_id in pois
+    ]
+    hostile_days = [
+        day for day in out.days if day.weather is not None and is_weather_hostile(day.weather)
+    ]
     scheduled = [
         {
             "poi_id": poi_id,
@@ -335,8 +363,37 @@ def _must_visit_context(
         }
         for poi_id, info in sorted(placed.items(), key=lambda item: (item[1][0], item[1][1]))
     ]
-    missing = [names.get(poi_id, f"景点 {poi_id}") for poi_id in sorted(must_ids - set(placed))]
+    # 「为什么没排进去」必须说清是哪一类，不能一律甩给「天数或预算不够」：
+    # 用户被这条笼统归因气过一次（预算明明够、还给多了一天）。三种真实原因：
+    # 天气禁排户外、离整趟行程太远、当天时长与点数已排满。
+    missing = [
+        {
+            "poi_id": poi_id,
+            "name": pois[poi_id].name if poi_id in pois else f"景点 {poi_id}",
+            "reason": _missing_reason(pois.get(poi_id), placed_pois, hostile_days),
+        }
+        for poi_id in sorted(must_ids - set(placed))
+    ]
     return scheduled, missing
+
+
+def _missing_reason(
+    poi: Poi | None, placed_pois: Sequence[Poi], hostile_days: Sequence[OutputDay]
+) -> str:
+    """一个必去景点没排进去，具体卡在哪一条。"""
+    if poi is not None and is_outdoor(poi) and hostile_days:
+        names = "、".join(day.date.strftime("%m-%d") for day in hostile_days[:2])
+        return f"{names} 天气不适宜户外，那天只排室内；其它天的时长与片区内也放不下它"
+    if poi is not None and placed_pois:
+        distances = [
+            km for km in (geo.pair_km(poi, other) for other in placed_pois) if km is not None
+        ]
+        if distances and min(distances) > 30:
+            return (
+                f"离最近的行程点 {min(distances):.0f} 公里，"
+                "单独跑一趟会占掉大半天；想带上它，可以多给一天"
+            )
+    return "每天的游玩时长和景点数已经排满：把「每天玩多久」调长一些，或多给一天就能带上"
 
 
 @router.get("/login", response_class=HTMLResponse)
@@ -362,8 +419,18 @@ def login_page(
 
 
 @router.get("/conditions/new", response_class=HTMLResponse)
-def condition_form(request: Request) -> HTMLResponse:
-    """条件录入页：默认给一组可演示的西安 4 日条件。"""
+def condition_form(
+    request: Request,
+    session: DbDep,
+    dest: str | None = None,
+    must: str | None = None,
+    origin: str | None = None,
+) -> HTMLResponse:
+    """条件录入页：默认给一组可演示的西安 4 日条件。
+
+    `dest` / `must` / `origin` 是给「地图选点」页回填用的查询参数：在地图上勾了
+    几个景点以后，不逼用户再手抄一遍城市和编号，直接带过来预填。
+    """
     templates: Jinja2Templates = request.app.state.templates
     start = date.today() + timedelta(days=7)
     end = start + timedelta(days=3)
@@ -379,10 +446,33 @@ def condition_form(request: Request) -> HTMLResponse:
         "mustVisit": "205",
         "avoidPOI": "",
     }
+    if dest and dest.strip():
+        city_in = dest.strip()
+        form["destCity"] = normalize_city(city_in) or city_in
+        # 换了城市，默认的「必去 205」是西安的点，不能留在表单里误导人
+        form["mustVisit"] = ""
+    if origin and origin.strip():
+        form["originCity"] = origin.strip()
+    picked_names: list[str] = []
+    if must and must.strip():
+        # 地图上勾的是 POI id，直接塞进输入框用户只看到一串数字；这里换成景点名，
+        # 并在表单上方明说「带入了哪几个」，否则用户会觉得「点了按钮什么都没回来」。
+        refs = _parse_poi_refs(must, "必去景点")
+        by_id: dict[int, str] = {}
+        picked_city = str(form["destCity"])
+        try:
+            by_id = {p.id: p.name for p in PoiRepository().read_pois(session, picked_city)}
+        except Exception:  # 城市不认识或 POI 读不到时退回原值，不挡住填条件
+            by_id = {}
+        names = [by_id.get(ref, str(ref)) if isinstance(ref, int) else ref for ref in refs]
+        picked_names = names
+        form["mustVisit"] = "、".join(names)
+        if session.in_transaction():
+            session.rollback()
     return templates.TemplateResponse(
         request,
         "conditions/form.html",
-        _context(request, form=form, result=None, errors=[]),
+        _context(request, form=form, result=None, errors=[], picked_names=picked_names),
     )
 
 
@@ -406,8 +496,8 @@ async def condition_validate(request: Request) -> HTMLResponse:
             partySize=_parse_number(raw_form.get("partySize"), "同行人数", int),
             partyType=str(raw_form.get("partyType", "SOLO")),
             preferenceTags=form["preferenceTags"],
-            mustVisit=_parse_poi_ids(str(raw_form.get("mustVisit", "")), "mustVisit"),
-            avoidPOI=_parse_poi_ids(str(raw_form.get("avoidPOI", "")), "avoidPOI"),
+            mustVisit=_parse_poi_refs(str(raw_form.get("mustVisit", "")), "必去景点"),
+            avoidPOI=_parse_poi_refs(str(raw_form.get("avoidPOI", "")), "必避景点"),
         )
         result = validate_condition(payload)
     except ValidationError as exc:
@@ -433,22 +523,70 @@ def new_itinerary(request: Request) -> HTMLResponse:
 
     表单提交走 `hx-post` 到片段接口，本页只负责渲染表单与加载态；
     结果替换进 `#plan-result`，不整页刷新——用户填的条件不会被冲掉。
+
+    支持从「规划条件」页带 query 过来（含地图选点带回的必去景点）：
+    条件页的「去生成行程」是 `formaction=/itineraries/new` + GET，
+    整张表单会变成 query。这里把能映射的字段都预填并提示一句，
+    否则用户刚填完条件、点过来又是一张默认西安的空表。
     """
     templates: Jinja2Templates = request.app.state.templates
     start = date.today() + timedelta(days=7)
+    q = request.query_params
+
+    def _text(key: str, fallback: str = "") -> str:
+        return (q.get(key) or fallback).strip()
+
+    def _date(key: str, fallback: str) -> str:
+        raw = _text(key)
+        try:
+            return date.fromisoformat(raw).isoformat() if raw else fallback
+        except ValueError:
+            return fallback
+
+    tags = [t for t in q.getlist("preferenceTags") if t][:6]
+    form = {
+        "originCity": _text("originCity"),
+        "destCity": _text("destCity", "西安"),
+        "startDate": _date("startDate", start.isoformat()),
+        "endDate": _date("endDate", (start + timedelta(days=3)).isoformat()),
+        "budget": _text("budget", "6000"),
+        "partySize": _text("partySize", "2"),
+        # 团型从条件页带过来（条件页「去生成行程」是 GET，整张表单变成 query）：
+        # 不接这个字段，用户选了「家庭」，生成页一开又变回默认，亲子降档白选。
+        "partyType": normalize_party_type(_text("partyType", "SOLO")) or "SOLO",
+        "mustVisit": _text("mustVisit"),
+        "avoidPOI": _text("avoidPOI"),
+        "arrivalTime": _text("arrivalTime"),
+        "departureTime": _text("departureTime"),
+        # 条件页的强度档与生成页的「每天玩多久」是同一个枚举，直接映射
+        "pace": (_text("pace", "STANDARD") or "STANDARD").upper(),
+        "preferenceTags": tags or ["人文历史", "美食"],
+    }
+    if form["pace"] not in {"LIGHT", "STANDARD", "INTENSE"}:
+        form["pace"] = "STANDARD"
+    # 只有真的带了字段才提示，直接点导航栏进来时不该出现「已带入」
+    carried = any(key in q for key in ("destCity", "mustVisit", "originCity", "budget"))
     return templates.TemplateResponse(
         request,
         "itineraries/new.html",
         _context(
             request,
-            default_start=start.isoformat(),
-            default_end=(start + timedelta(days=3)).isoformat(),
+            form=form,
+            carried=carried,
+            default_start=form["startDate"],
+            default_end=form["endDate"],
         ),
     )
 
 
 @router.get("/itineraries", response_class=HTMLResponse)
-def my_itineraries(request: Request, tourist: OptionalTouristDep, session: DbDep) -> HTMLResponse:
+def my_itineraries(
+    request: Request,
+    tourist: OptionalTouristDep,
+    session: DbDep,
+    deleted: int | None = None,
+    err: str | None = None,
+) -> HTMLResponse:
     """我的行程列表（UC-06 / Issue #10）。
 
     未登录时仍返回页面，但只显示登录提示，不把 401 JSON 直接糊到浏览器上。
@@ -472,8 +610,32 @@ def my_itineraries(request: Request, tourist: OptionalTouristDep, session: DbDep
             request,
             itineraries=[_to_out(row, []) for row in rows],
             login_required=tourist is None,
+            deleted=deleted,
+            err=err,
         ),
     )
+
+
+@router.post("/itineraries/{itinerary_id}/delete")
+def delete_itinerary_page(
+    itinerary_id: int,
+    tourist: CurrentTouristDep,
+    session: DbDep,
+) -> RedirectResponse:
+    """「我的行程」里的删除按钮（表单提交，删除后回到列表）。
+
+    走页面路由而不是让前端直接调 `DELETE /api/itineraries/{id}`：这个按钮在
+    没有 JS 的浏览器里也要能用，删完直接回到列表页比停在 JSON 上更符合预期。
+    """
+    rows = _load(session, [itinerary_id])
+    try:
+        if not rows:
+            raise BusinessError(ErrorCode.NOT_FOUND, message="行程不存在或已被删除")
+        ShareService(get_settings()).delete(session, rows[0], tourist)
+    except BusinessError as exc:
+        message = exc.message or "删除失败"
+        return RedirectResponse(f"/itineraries?err={quote(message)}", status_code=303)
+    return RedirectResponse(f"/itineraries?deleted={itinerary_id}", status_code=303)
 
 
 @router.get("/share/{token}", response_class=HTMLResponse)
