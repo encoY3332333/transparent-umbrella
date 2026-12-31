@@ -7,18 +7,20 @@ HTMX 的局部刷新也走 `/api/**` 或本模块的片段路由，前端不再�
 from __future__ import annotations
 
 import json
+import re
 from datetime import date, timedelta
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 from sqlalchemy import select
 
 from app.api.itineraries import _load, _must_visit_ids, _to_out
 from app.core.config import get_settings
-from app.core.deps import DbDep, OptionalTouristDep
+from app.core.deps import CurrentTouristDep, DbDep, OptionalTouristDep
 from app.core.errors import BusinessError, ErrorCode
 from app.core.security import TokenError
 from app.models.itinerary import Itinerary
@@ -151,14 +153,26 @@ def _parse_number(raw: object, field: str, cast: type[float] | type[int]) -> flo
         raise ValueError(f"{field} 必须填写数字，当前值：{text or '（空）'}") from exc
 
 
-def _parse_poi_ids(raw: str, field: str) -> list[int]:
-    """把逗号分隔的 POI ID 转成整数列表；空字符串视为空列表。"""
-    if not raw.strip():
+def _parse_poi_refs(raw: str, field: str) -> list[int | str]:
+    """把「必去 / 必避」输入框拆成 id 与名称的混合列表。
+
+    用户记不住景点编号，只输一个景点名（如「西安钟楼」）是常态；旧实现把它当
+    数字解析，直接抛「必须是逗号分隔的数字」，等于逼人去查 id。现在数字按 id，
+    其余原样当名称交给 service 按城市景点池解析（与 `POST /api/itineraries/generate`
+    的 `mustVisit` / `avoidPOI` 契约一致）。中英文逗号、顿号、分号都当分隔符。
+    """
+    text = str(raw or "").strip()
+    if not text:
         return []
-    try:
-        return [int(part.strip()) for part in raw.split(",") if part.strip()]
-    except ValueError as exc:
-        raise ValueError(f"{field} 必须是逗号分隔的数字") from exc
+    refs: list[int | str] = []
+    for part in re.split(r"[,，、;；\n]+", text):
+        item = part.strip()
+        if not item:
+            continue
+        refs.append(int(item) if item.isdigit() else item)
+    if len(refs) > 20:
+        raise ValueError(f"{field} 最多填 20 个景点，当前 {len(refs)} 个")
+    return refs
 
 
 BUDGET_LABELS: dict[str, tuple[str, str]] = {
@@ -362,8 +376,17 @@ def login_page(
 
 
 @router.get("/conditions/new", response_class=HTMLResponse)
-def condition_form(request: Request) -> HTMLResponse:
-    """条件录入页：默认给一组可演示的西安 4 日条件。"""
+def condition_form(
+    request: Request,
+    dest: str | None = None,
+    must: str | None = None,
+    origin: str | None = None,
+) -> HTMLResponse:
+    """条件录入页：默认给一组可演示的西安 4 日条件。
+
+    `dest` / `must` / `origin` 是给「地图选点」页回填用的查询参数：在地图上勾了
+    几个景点以后，不逼用户再手抄一遍城市和编号，直接带过来预填。
+    """
     templates: Jinja2Templates = request.app.state.templates
     start = date.today() + timedelta(days=7)
     end = start + timedelta(days=3)
@@ -379,6 +402,15 @@ def condition_form(request: Request) -> HTMLResponse:
         "mustVisit": "205",
         "avoidPOI": "",
     }
+    if dest and dest.strip():
+        city_in = dest.strip()
+        form["destCity"] = normalize_city(city_in) or city_in
+        # 换了城市，默认的「必去 205」是西安的点，不能留在表单里误导人
+        form["mustVisit"] = ""
+    if origin and origin.strip():
+        form["originCity"] = origin.strip()
+    if must and must.strip():
+        form["mustVisit"] = must.strip()
     return templates.TemplateResponse(
         request,
         "conditions/form.html",
@@ -406,8 +438,8 @@ async def condition_validate(request: Request) -> HTMLResponse:
             partySize=_parse_number(raw_form.get("partySize"), "同行人数", int),
             partyType=str(raw_form.get("partyType", "SOLO")),
             preferenceTags=form["preferenceTags"],
-            mustVisit=_parse_poi_ids(str(raw_form.get("mustVisit", "")), "mustVisit"),
-            avoidPOI=_parse_poi_ids(str(raw_form.get("avoidPOI", "")), "avoidPOI"),
+            mustVisit=_parse_poi_refs(str(raw_form.get("mustVisit", "")), "必去景点"),
+            avoidPOI=_parse_poi_refs(str(raw_form.get("avoidPOI", "")), "必避景点"),
         )
         result = validate_condition(payload)
     except ValidationError as exc:
@@ -448,7 +480,13 @@ def new_itinerary(request: Request) -> HTMLResponse:
 
 
 @router.get("/itineraries", response_class=HTMLResponse)
-def my_itineraries(request: Request, tourist: OptionalTouristDep, session: DbDep) -> HTMLResponse:
+def my_itineraries(
+    request: Request,
+    tourist: OptionalTouristDep,
+    session: DbDep,
+    deleted: int | None = None,
+    err: str | None = None,
+) -> HTMLResponse:
     """我的行程列表（UC-06 / Issue #10）。
 
     未登录时仍返回页面，但只显示登录提示，不把 401 JSON 直接糊到浏览器上。
@@ -472,8 +510,32 @@ def my_itineraries(request: Request, tourist: OptionalTouristDep, session: DbDep
             request,
             itineraries=[_to_out(row, []) for row in rows],
             login_required=tourist is None,
+            deleted=deleted,
+            err=err,
         ),
     )
+
+
+@router.post("/itineraries/{itinerary_id}/delete")
+def delete_itinerary_page(
+    itinerary_id: int,
+    tourist: CurrentTouristDep,
+    session: DbDep,
+) -> RedirectResponse:
+    """「我的行程」里的删除按钮（表单提交，删除后回到列表）。
+
+    走页面路由而不是让前端直接调 `DELETE /api/itineraries/{id}`：这个按钮在
+    没有 JS 的浏览器里也要能用，删完直接回到列表页比停在 JSON 上更符合预期。
+    """
+    rows = _load(session, [itinerary_id])
+    try:
+        if not rows:
+            raise BusinessError(ErrorCode.NOT_FOUND, message="行程不存在或已被删除")
+        ShareService(get_settings()).delete(session, rows[0], tourist)
+    except BusinessError as exc:
+        message = exc.message or "删除失败"
+        return RedirectResponse(f"/itineraries?err={quote(message)}", status_code=303)
+    return RedirectResponse(f"/itineraries?deleted={itinerary_id}", status_code=303)
 
 
 @router.get("/share/{token}", response_class=HTMLResponse)

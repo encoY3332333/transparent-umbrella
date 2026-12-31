@@ -95,6 +95,7 @@
     <label class="field">
       <span>必去景点（名称或 ID，逗号分隔，可空）</span>
       <input name="mustVisit" value="{{ form.get('mustVisit', '') }}" placeholder="如：兵马俑、大雁塔">
+      <a class="muted field-link" id="to-explore" href="/explore?city={{ form.get('destCity', '') }}">不知道编号？去地图选点，勾完自动带回这里 →</a>
     </label>
     <label class="field">
       <span>必避景点（名称或 ID，逗号分隔，可空）</span>

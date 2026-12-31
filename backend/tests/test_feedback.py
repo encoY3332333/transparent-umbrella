@@ -282,3 +282,16 @@ def test_feedback_404_for_missing_itinerary(client: TestClient, db: Session) -> 
     )
     assert response.status_code == 404
     assert response.json()["code"] == "NOT_FOUND"
+
+
+def test_feedback_page_keeps_alpine_component_intact(client: TestClient, db: Session) -> None:
+    """星级、标签、提交按钮都靠 Alpine 驱动，`x-data` 一旦被 tojson 的双引号截断，
+    整页交互就全哑（星点不动、按钮没字）。断言属性用单引号包住，内部 JSON 原样保留。
+    """
+    _, itinerary = _seed(db)
+    html = client.get(f"/itineraries/{itinerary.id}/feedback").text
+
+    assert "x-data='feedbackForm(" in html
+    assert 'x-data="feedbackForm(' not in html, "x-data 必须用单引号，否则 JSON 的引号会截断属性"
+    assert "star-rating" in html
+    assert "提交反馈" in html

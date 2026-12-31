@@ -156,3 +156,42 @@ def test_condition_page_shows_error_for_bad_date(client: TestClient) -> None:
     assert response.status_code == 200
     assert "条件没有通过校验" in response.text
     assert "结束日期不能早于开始日期" in response.text
+
+
+def test_form_accepts_poi_name_in_must_and_avoid(client: TestClient) -> None:
+    """必去/必避填景点名称（不是编号）不能报「必须是逗号分隔的数字」。
+
+    用户记不住 id，只输「西安钟楼」是常态；表单要把名称原样交给校验层。
+    """
+    from datetime import date, timedelta
+
+    start = date.today() + timedelta(days=7)
+    response = client.post(
+        "/conditions/validate",
+        data={
+            "originCity": "杭州",
+            "destCity": "西安",
+            "startDate": start.isoformat(),
+            "endDate": (start + timedelta(days=3)).isoformat(),
+            "budget": "6000",
+            "partySize": "2",
+            "partyType": "COUPLE",
+            "preferenceTags": ["人文历史"],
+            "mustVisit": "兵马俑、大雁塔",
+            "avoidPOI": "西安钟楼",
+        },
+    )
+    assert response.status_code == 200
+    body = response.text
+    assert "必须是逗号分隔的数字" not in body
+    assert "西安钟楼" in body
+
+
+def test_condition_form_prefills_from_map_picks(client: TestClient) -> None:
+    """地图选点页把城市与勾选的景点带过来时，条件页要预填，不再默认西安的 205。"""
+    response = client.get("/conditions/new?dest=北京&must=101,102,103")
+    assert response.status_code == 200
+    body = response.text
+    assert 'value="北京"' in body
+    assert 'value="101,102,103"' in body
+    assert 'value="205"' not in body

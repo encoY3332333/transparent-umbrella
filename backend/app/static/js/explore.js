@@ -21,6 +21,18 @@
   const pickedCount = document.getElementById("picked-count");
   const pickedNames = document.getElementById("picked-names");
   const generateBtn = document.getElementById("generate");
+  // 地图选点 → 规划条件页的桥：勾了几个景点就带过去预填「必去」，
+  // 用户不用再手抄一遍编号；没勾任何点时退回默认条件页。
+  const toConditions = document.getElementById("to-conditions");
+  if (toConditions) {
+    toConditions.addEventListener("click", function (ev) {
+      if (!picked.size) return;
+      ev.preventDefault();
+      window.location.href = "/conditions/new?dest=" + encodeURIComponent(city) +
+        "&must=" + Array.from(picked).join(",");
+    });
+  }
+
   const statusNode = document.getElementById("gen-status");
   const noteNode = document.getElementById("map-note");
   const citySelect = document.getElementById("city-select");
