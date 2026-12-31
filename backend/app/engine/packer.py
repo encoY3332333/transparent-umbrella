@@ -320,6 +320,9 @@ class Packer:
         # 额度承接：某天既排不满（天气禁排、片区里点太少）又没有更好选择时，
         # 把没用掉的额度留给后面的天，而不是让「后两天时间这么空，却还有一堆
         # 没排进去」。上限只多给 2 个，别把轻松档直接排成密集档。
+        # 亲子团型例外：带娃的日子本来就该留白，前面空出来的额度一旦承接过去，
+        # 「每天最多 2 个」就会被加成 3–4 个，等于没降档（演示版实测 4 天里
+        # 有 1 天排了 3 个）。
         carry = 0
         for offset in range(days):
             current_day = start_date + timedelta(days=offset)
@@ -353,7 +356,10 @@ class Packer:
             )
             day_plans.append(plan)
             if max_activities is not None:
-                carry = max(-2, min(2, carry + max_activities - plan.activity_count))
+                if family_mode:
+                    carry = 0
+                else:
+                    carry = max(-2, min(2, carry + max_activities - plan.activity_count))
             used = {a.poi_id for a in plan.activities}
             if allow_repeat:
                 # 用户明确选了「可以再去同一个地方」：池子不动，只记录去过

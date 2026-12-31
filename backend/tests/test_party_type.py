@@ -112,6 +112,28 @@ class TestFamilyCap:
             f"团型 {party_type!r} 没有降档：{[d.activity_count for d in result.days]}"
         )
 
+    def test_family_does_not_borrow_unused_quota(self) -> None:
+        """4 天里前面排不满，额度不能承接到后面把 2 个加成 3–4 个。
+
+        演示版实测过：西安 4 天、家庭团型，第 4 天被承接额度排了 3 个，
+        等于「每天最多 2 个」在真实行程里没生效。
+        """
+        result = Packer(Scorer()).plan(
+            start_date=date(2027, 1, 7),
+            days=4,
+            candidates=_candidates(10),
+            tourist=TouristProfile(preference_tags=frozenset(), budget=8000.0, party_type="FAMILY"),
+            weather_by_day={},
+            party_size=2,
+            daily_limit_minutes=12 * 60,
+            pace_max_activities=5,
+            # 首日 20:00 才到：当天最多一个点，空出来的额度最容易承接到第二天
+            arrival_time="20:00",
+        )
+        assert all(day.activity_count <= 2 for day in result.days), [
+            d.activity_count for d in result.days
+        ]
+
     def test_couple_with_family_tag_is_not_downgraded(self) -> None:
         # 标签里的「亲子」只说明景点适合带娃，不代表这一家人带娃
         couple = _plan(party_type="COUPLE", tags=frozenset({"亲子"}))
