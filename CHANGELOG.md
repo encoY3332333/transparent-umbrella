@@ -55,7 +55,7 @@
 ### Tests
 
 - `tests/test_pace_repeat.py` 更新：STANDARD 按 12 小时断言，新增「三档严格递增」用例。
-- 全量 **417 passed**（`-m "not perf"`），`ruff check` / `ruff format` / `mypy app` 通过。
+- 全量 **432 passed**（`-m "not perf"`，含 #93 人流演示源与 #95 点击定位的用例），`ruff check` / `ruff format` / `mypy app` 通过。
 
 ## [0.3.2] - 2026-12-30
 

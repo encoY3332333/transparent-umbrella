@@ -217,7 +217,7 @@ ADR-007（技术栈切换）是本项目代价最大的一次决策：Java + Vue
 
 新增测试 `tests/test_pace_repeat.py`（9 条，强度差异 / 重复降权 / 理由文案）与
 `tests/test_adjust_add.py`（5 条，插入位置 / 同城校验 / 同日去重 / 页面按钮）；
-本轮全量 **417 passed**，ruff / format / mypy 全绿。
+本轮全量 **432 passed**，ruff / format / mypy 全绿。
 
 ### 3.5 「每天玩多久」真正生效（v0.3.3）
 
