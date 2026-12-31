@@ -7,6 +7,11 @@
 
 ### Added
 
+- **演示 POI 补全江西 9 个热门城市**：`seed/pois.json` 新增南昌、景德镇、九江、上饶、赣州、吉安、宜春、萍乡、鹰潭
+  每城 22 条共 198 条（18 城 511 条 → 27 城 709 条），类别、门票、开放时间、容量、标签齐全，坐标取各景点真实位置；
+  `app/services/condition_service.py` 的 `CITY_COORDS` 同步补 9 城中心坐标，使城市条件校验与行程生成链路可用。
+  现有用例不变（417）。
+
 - **行程地图点击景点定位并高亮橙色地标**：`itinerary/_map.html` 景点列表项带 `data-point-index`
   与键盘可达属性；`itinerary-map.js` 新增 `selectPoint`，点击列表或 marker 时把对应 Leaflet
   地标换成橙色水滴（`trip-pin-active`）并 `flyTo` 居中，同时高亮列表项，切 tab 重建地图后仍生效；
